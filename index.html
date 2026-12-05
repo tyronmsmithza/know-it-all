@@ -97,8 +97,8 @@ main,.wrap{max-width:620px;margin:auto}
   <div class="modes">
    <button class="mode" data-go="faceoff" style="--c:#ff3346"><span class="tok">1v1</span><span><b>Face-Off</b><small>Two players, one phone, a buzzer each. Fastest finger answers; a wrong one hands over the steal.</small></span></button>
    <button class="mode" data-go="pass" style="--c:#a0612f"><span class="tok">2-8</span><span><b>Pass &amp; Play</b><small>Up to 8 players take turns on one phone. First to 10 wins.</small></span></button>
-   <button class="mode" data-go="live" style="--c:#7b4ce0"><span class="tok">LIVE</span><span><b>Live Room</b><small>Coming soon: everyone on their own phone, buzzing in from the room or across town.</small></span></button>
-   <button class="mode" data-go="tag" style="--c:#16a3a8"><span class="tok">TAG</span><span><b>Tag</b><small>One question per turn, then it tags the next player. Keep a game going on this phone over days.</small></span></button>
+   <button class="mode" data-go="live" style="--c:#7b4ce0"><span class="tok">LIVE</span><span><b>Live Room</b><small>Everyone on their own phone, in the room or remote. Buzz in and shout it, or tap the answer.</small></span></button>
+   <button class="mode" data-go="tag" style="--c:#16a3a8"><span class="tok">TAG</span><span><b>Tag</b><small>Answer one question, then it tags the next player. A game that runs over days.</small></span></button>
   </div>
  </section>
 
@@ -272,6 +272,10 @@ body.fo .hero,body.fo #home{display:none}
 <section id="play" hidden></section>
 <div id="toast" role="status"></div>
 
+<script src="vendor/firebase/firebase-app-compat.js"></script>
+<script src="vendor/firebase/firebase-auth-compat.js"></script>
+<script src="vendor/firebase/firebase-database-compat.js"></script>
+<script src="online.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -464,10 +468,10 @@ function pass(pl,target,timed){start();const sc=pl.map(()=>0);let t=0,q,stop=()=
 const P={};
 async function getRoom(){return ROOM||await Promise.race([P.room||Promise.resolve(null),sleep(5000).then(()=>null)])}
 async function liveMenu(){start();paint(`${bar('Live Room')}<div class="wrap"><p class="note">Connecting…</p></div>`);const room=await getRoom();
- if(!room){paint(`${bar('Live Room')}<div class="wrap"><div class="card2"><h3>Live Room is coming soon</h3><p>Online rooms, where everyone plays on their own phone, are the next thing being built for this version.</p><p>On one phone tonight? Try Face-Off or Pass &amp; Play.</p></div></div>`);return}
+ if(!room){paint(`${bar('Live Room')}<div class="wrap"><div class="card2"><h3>Live Room needs the internet</h3><p>Connect to Wi-Fi or mobile data and try again. Everyone in the game needs a connection.</p><p>On one phone tonight? Try Face-Off or Pass &amp; Play.</p></div></div>`);return}
  paint(`${bar('Live Room')}<div class="wrap"><div class="card2"><h3>Host a game</h3><p>Your screen shows the questions and controls the game. Put it on a laptop or TV for a room, or host on your phone for a remote game.</p><p class="k">How do players answer?</p>${segH('sty',['shout','tap'],'shout',v=>v==='shout'?'Buzz &amp; shout it':'Tap the answer')}<p class="note" id="stynote">First to buzz says the answer out loud, and you judge it.</p><p class="k" style="margin-top:12px">First to</p>${segH('ft',[5,10,15],10)}<div class="btns" style="justify-content:start"><button class="btn" data-a="host">Open a room</button></div></div>
  <div class="card2"><h3>Join a game</h3><label class="field">Your name<input id="jn" maxlength="16" value="${esc(S.name)}" placeholder="Name"></label><label class="field">Room code<input id="jc" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"></label><button class="btn" data-a="join">Join</button></div>
- <p class="note">Everyone needs this app's claude.ai link. Share it from the Share button on claude.ai.</p></div>`);
+ <p class="note">Friends need the Know-It-All app (github.com/tyronmsmithza/know-it-all/releases/latest) or the web version at tyronmsmithza.github.io/know-it-all.</p></div>`);
  ACT.host=()=>{if(!need())host(segv('sty'),+segv('ft'))};
  ACT.join=()=>{const n=$('#jn').value.trim(),c=$('#jc').value.trim().toUpperCase();if(!n)return toast('Add your name');if(!/^[A-Z0-9]{4}$/.test(c))return toast('Room codes are 4 letters');S.name=n;LS.set('name',n);joinRoom(c,n)};
  ACT.segChange=k=>{if(k==='sty'){const e=$('#stynote');if(e)e.textContent=segv('sty')==='shout'?'First to buzz says the answer out loud, and you judge it.':'Everyone picks on their phone. Right answers score 1, the fastest right answer scores 2.'}}}
@@ -541,7 +545,7 @@ const TS={
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 async function tagHome(){start();paint(`${bar('Tag')}<div class="wrap"><p class="note">Loading your games…</p></div>`);await getDb();
  const mine=LS.get('tags',[]);const games=await Promise.all(mine.map(m=>TS.get(m.code).catch(()=>null)));
- paint(`${bar('Tag')}<div class="wrap"><div class="card2"><h3>A game that runs over days</h3><p>On your turn you get one question, then it tags the next player. Answer whenever you have a minute. First to the target wins.</p>${DB?'<p class="note">Friends join with your game code and take their turns.</p>':'<p class="note">For now Tag keeps games on this phone, so pass it around when it is someone else\'s turn. Playing across phones is coming with Live Room.</p>'}</div>
+ paint(`${bar('Tag')}<div class="wrap"><div class="card2"><h3>A game that runs over days</h3><p>On your turn you get one question, then it tags the next player. Answer whenever you have a minute. First to the target wins.</p>${DB?'<p class="note">Friends join with your game code on their own phones and take their turns.</p>':'<p class="note">You\'re offline, so new games are kept on this phone. Connect to play across phones.</p>'}</div>
   <h2>Your games</h2>${games.some(Boolean)?`<ol class="board">${mine.map((m,i)=>{const g=games[i];if(!g||!Array.isArray(g.players))return '';const turn=g.win==null&&g.turn===m.me;return `<li class="${turn?'cur':''}"><span>${esc(g.code)} · ${g.players.map(esc).join(', ')}<br><small class="note">${g.win!=null?esc(g.players[g.win])+' won':turn?'Your turn':esc(g.players[g.turn])+"'s turn"} · ${ago(g.at)}</small></span><button class="btn" data-a="open" data-c="${esc(g.code)}">${turn?'Play':'Open'}</button></li>`}).join('')}</ol>`:'<p class="note">No games yet.</p>'}
   <div class="card2"><h3>Start a new game</h3><div class="plist" id="tpl">${[S.name||'Me','Friend'].map((n,i)=>`<div><input data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1}"></div>`).join('')}</div><button class="btn ghost" data-a="tadd">Add a player</button><p class="k" style="margin-top:12px">First to</p>${segH('ft',[5,10,15,20],10)}<p class="note">The first name is you. Uses your current categories.</p><div class="btns" style="justify-content:start"><button class="btn" data-a="new">Create game</button></div></div>
   <div class="card2"><h3>Join with a code</h3><input id="tc" maxlength="5" placeholder="5-letter code" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"><div class="btns" style="justify-content:start"><button class="btn" data-a="tjoin">Find game</button></div></div></div>`);
@@ -567,7 +571,7 @@ async function tagGame(code){start();await getDb();const me=(LS.get('tags',[]).f
    <div class="btns"><button class="btn ghost" data-a="who">Not ${esc(g.players[me])}? Switch player</button><button class="btn ghost" data-a="share">Copy game code</button></div></div>`)}
  ACT.who=()=>g&&tagWho(g);
  const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>toast(t));
- ACT.share=()=>copy(`Play Tag with me in Know-It-All! Open the app, tap Tag, then join with code ${code}.`);
+ ACT.share=()=>copy(`Play Tag with me in Know-It-All! Get the app at github.com/tyronmsmithza/know-it-all/releases/latest (or play at tyronmsmithza.github.io/know-it-all), tap Tag, then join with code ${code}.`);
  ACT.nudge=()=>g&&copy(`${g.players[g.turn]}, it's your turn in Know-It-All Tag (game ${code}). Open the app and tap Tag.`);
  ACT.take=async b=>{if(!g||g.turn!==me||g.win!=null)return;b.disabled=true;busy=true;let q;
   if(g.pend&&g.pend.by===me&&g.pend.q)q=g.pend.q;else{const p=pick({cats:Array.isArray(g.cats)&&g.cats.length?g.cats.filter(k=>CATS[k]):S.cats,R:rating(g.players[me]),tp:.7});q={id:p.id,r:p.r,c:p.c,q:p.q,o:p.o,ans:p.ans,a:p.a,x:p.x||'',s:p.s,d:p.d};g.pend={by:me,q};
@@ -633,6 +637,10 @@ if(CL&&CL.use){
  P.room=CL.use('room').then(r=>(ROOM=r)).catch(()=>null);
  P.db=CL.use('db').then(d=>(DB=d)).catch(()=>null);
  CL.use('user').then(u=>{USER=u;syncInit()}).catch(()=>{})}
+else if(window.KIA_NET){
+ P.room=KIA_NET.ready.then(n=>(ROOM=n.room)).catch(()=>null);
+ P.db=KIA_NET.ready.then(n=>(DB=n.db)).catch(()=>null);
+ KIA_NET.ready.then(n=>{USER=n.user;syncInit()}).catch(()=>{})}
 }
 </script>
 </body>

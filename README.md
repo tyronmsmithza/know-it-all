@@ -21,8 +21,8 @@ A general-knowledge quiz game that runs in any browser and installs on your phon
 |---|---|
 | **Face-Off** | Two players on one phone, each with a buzzer on their half of the screen. Fastest finger answers; a wrong answer hands over the steal. On a keyboard, A and L are the buzzers. |
 | **Pass & Play** | 2 to 8 players take turns on one phone. First to the target wins. |
-| **Tag** | One question per turn, then it passes to the next player. Games are kept on the phone. |
-| **Live Room** | Coming soon: online rooms where everyone plays on their own phone. |
+| **Tag** | One question per turn, then it tags the next player, each on their own phone. Games run over days; join with a 5-letter code. |
+| **Live Room** | Everyone on their own phone, in the room or remote. The host gets a 4-letter code. Buzz & shout: first buzz (by server time) answers out loud and the host judges. Tap it: everyone picks; the fastest right answer scores double. |
 
 ## Difficulty that adapts
 
@@ -34,6 +34,16 @@ Every answer is tracked on the phone. Each question has a difficulty rating and 
 - The home screen shows your level (Rookie, Contender, Sharp, Brainbox, Know-It-All), your accuracy by category and your toughest questions.
 
 The bank starts with a rough difficulty estimate based on how familiar the words and names in each question and answer are. Ratings improve the more people play.
+
+## Online play
+
+Live Room, cross-phone Tag and the shared difficulty stats use a free [Firebase](https://firebase.google.com) project (`know-it-all-5f931`): guest sign-in plus a Realtime Database in Belgium. `online.js` connects the game to it. Who may read and write what is set by `database.rules.json` (paste it into Firebase console → Realtime Database → Rules if you change it):
+
+- **Rooms** (`rooms/<code>`): only the host can change the game state; each player can only write their own buzz and answer. Rooms are deleted when the host leaves.
+- **Tag games** (`tags/<code>`): anyone signed in who knows the code can play.
+- **Stats** (`stats/<id>`): everyone's results feed the question difficulty; each player only writes their own.
+
+Offline, everything except Live Room still works, and new Tag games stay on the phone.
 
 ## Questions
 
@@ -67,6 +77,9 @@ questions.json        question bank: [category, question, answer, [wrong×3], ti
 sw.js                 offline cache
 manifest.webmanifest  install-as-app settings
 icon*.png, icon.svg   app icons
+online.js             online play: Firebase connection for Live Room, Tag and shared stats
+vendor/firebase/      Firebase SDK (Apache 2.0)
+database.rules.json   Firebase database security rules
 fonts/                bundled fonts (SIL Open Font License) so everything works offline
 assets/               app icon and splash images for the Android build
 signing/              encrypted Android signing key (created by the first signed build)

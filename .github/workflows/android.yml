@@ -41,7 +41,7 @@ jobs:
       - name: Copy the game into the app
         run: |
           rm -rf www && mkdir www
-          cp -r index.html questions.json manifest.webmanifest icon.svg icon-192.png icon-512.png fonts www/
+          cp -r index.html online.js questions.json manifest.webmanifest icon.svg icon-192.png icon-512.png fonts vendor www/
 
       - name: Create the Android project
         run: |
