@@ -63,8 +63,10 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
+          # Maven downloads occasionally fail on the build servers: retry a few times.
+          gradle_retry() { for n in 1 2 3; do ./gradlew "$@" --no-daemon && return 0; echo "::warning::Gradle attempt $n failed, retrying"; sleep $((n*20)); done; return 1; }
           if [ -n "$KIA_KEY" ]; then
-            ./gradlew assembleRelease --no-daemon
+            gradle_retry assembleRelease
             if [ -f ../signing/know-it-all.keystore.enc ]; then
               openssl enc -d -aes-256-cbc -pbkdf2 -in ../signing/know-it-all.keystore.enc -out kia.keystore -pass env:KIA_KEY
             else
@@ -84,7 +86,7 @@ jobs:
             "$BT/apksigner" verify ../Know-It-All.apk
             echo "KIND=signed" >> "$GITHUB_ENV"
           else
-            ./gradlew assembleDebug --no-daemon
+            gradle_retry assembleDebug
             cp app/build/outputs/apk/debug/app-debug.apk ../Know-It-All.apk
             echo "KIND=test" >> "$GITHUB_ENV"
           fi
