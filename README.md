@@ -55,7 +55,7 @@ Run both from the repo root. `build.py` needs `pip install wordfreq`; it uses `t
 
 Every push to `main` runs `.github/workflows/android.yml` on GitHub. It wraps the game in a native Android app with [Capacitor](https://capacitorjs.com), builds the APK and publishes it as a new release (v1.0.<build number>).
 
-- **Signing:** the app's key is in `signing/know-it-all.keystore.enc`, encrypted. The workflow decrypts it with the repository secret `KIA_KEY`, so each new version installs over the last one and keeps your progress. Without the secret it builds a test version with a throwaway key.
+- **Signing:** add a repository secret named `KIA_KEY` (Settings → Secrets and variables → Actions) holding a long password you choose. The first signed build creates the app's signing key, encrypts it with that password and saves it as `signing/know-it-all.keystore.enc`. Later builds reuse it, so each new version installs over the last one and keeps your progress. Without the secret the workflow builds a test version with a throwaway key.
 - **Icons and splash screen** are generated from the images in `assets/`.
 - **To rebuild without changing anything:** Actions tab → Android app → Run workflow.
 
@@ -69,7 +69,7 @@ manifest.webmanifest  install-as-app settings
 icon*.png, icon.svg   app icons
 fonts/                bundled fonts (SIL Open Font License) so everything works offline
 assets/               app icon and splash images for the Android build
-signing/              encrypted Android signing key
+signing/              encrypted Android signing key (created by the first signed build)
 package.json          Capacitor, used only by the Android build
 capacitor.config.json Android app id, name and colours
 .github/workflows/    the Android build

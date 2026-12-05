@@ -1,10 +1,11 @@
 # Builds the Know-It-All Android app (APK) and publishes it as a GitHub Release.
 # Runs on every push to main, or by hand from the Actions tab.
 #
-# Signing: if the repository secret KIA_KEY is set, the APK is signed with the
-# app's own key (signing/know-it-all.keystore.enc, decrypted with KIA_KEY), so
-# each new version installs over the last one. Without the secret it builds a
-# test version signed with a throwaway key.
+# Signing: set a repository secret named KIA_KEY to a long password of your
+# choice. The first signed build creates the app's signing key, encrypts it with
+# that password and commits it as signing/know-it-all.keystore.enc. Every later
+# build signs with the same key, so new versions install over old ones and keep
+# your progress. Without the secret it builds a test version with a throwaway key.
 name: Android app
 
 on:
@@ -64,7 +65,17 @@ jobs:
           chmod +x gradlew
           if [ -n "$KIA_KEY" ]; then
             ./gradlew assembleRelease --no-daemon
-            openssl enc -d -aes-256-cbc -pbkdf2 -in ../signing/know-it-all.keystore.enc -out kia.keystore -pass env:KIA_KEY
+            if [ -f ../signing/know-it-all.keystore.enc ]; then
+              openssl enc -d -aes-256-cbc -pbkdf2 -in ../signing/know-it-all.keystore.enc -out kia.keystore -pass env:KIA_KEY
+            else
+              echo "No signing key yet: creating one"
+              keytool -genkeypair -alias knowitall -keyalg RSA -keysize 2048 -validity 10000 \
+                -keystore kia.keystore -storetype PKCS12 -storepass:env KIA_KEY -keypass:env KIA_KEY \
+                -dname "CN=Know-It-All, O=Know-It-All, C=ZA"
+              mkdir -p ../signing
+              openssl enc -aes-256-cbc -pbkdf2 -salt -in kia.keystore -out ../signing/know-it-all.keystore.enc -pass env:KIA_KEY
+              echo "NEWKEY=1" >> "$GITHUB_ENV"
+            fi
             BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
             "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
             "$BT/apksigner" sign --ks kia.keystore --ks-pass env:KIA_KEY --key-pass env:KIA_KEY \
@@ -78,6 +89,16 @@ jobs:
             echo "KIND=test" >> "$GITHUB_ENV"
           fi
           ls -la ../Know-It-All.apk
+
+      - name: Save the new signing key to the repo
+        if: env.NEWKEY == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signing/know-it-all.keystore.enc
+          git commit -m "Add encrypted Android signing key [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
 
       - name: Publish the release
         env:
