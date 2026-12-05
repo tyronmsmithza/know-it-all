@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Know-It-All</title>
+<meta name="theme-color" content="#2c0b1b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Know-It-All: a general-knowledge quiz game with solo and party modes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* VOICE: loud, playful Saturday-night quiz show.
+   IDEA: a TV quiz studio set — marquee title, six-wedge category wheel, giant red buzzer.
+   PICTURE: the wedge wheel with a buzzer hub; in play, the question card and buzzer are the picture.
+   COLOUR and TYPE: deep stage maroon, buzzer red, six wedge colours as category keys; Bungee marquee + Figtree.
+   LAYOUT: phone-first single column up to 620px; game screens swap in place; Face-Off fills the screen. */
+:root{color-scheme:light dark;--bg:light-dark(#fff8f0,#1c0912);--ink:light-dark(#2a0f1c,#fbeee6);--card:light-dark(#fff,#2b1220);--line:light-dark(#ecd9cf,#4a2335);--mute:light-dark(#7a5a68,#caa9b8);--red:#ff3346;--gold:#ffc23d;--ok:#1d9e55;--no:#e5383b;--stage:#2c0b1b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.bungee{font-family:Bungee,Impact,sans-serif;font-weight:400;letter-spacing:.01em;line-height:1.05;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:radial-gradient(ellipse 70% 60% at 50% -5%,#a3264f 0,#5b1430 40%,var(--stage) 75%);color:#fff;padding:28px max(5vw,16px) 30px}
+.hin{max-width:620px;margin:auto;display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:22px;align-items:center}
+.wheel{width:100%;height:auto;display:block;filter:drop-shadow(0 14px 18px #0007)}
+.hero h1{font-size:clamp(34px,9vw,50px);margin:0 0 10px;color:var(--gold);text-shadow:0 3px 0 #7a1630,0 0 28px #ffc23d55}
+.hero p{margin:0 0 8px;color:#f6dce6;max-width:38ch}
+.hero .stat{font-weight:800;color:#fff;font-size:14px}
+@media(max-width:520px){.hin{grid-template-columns:1fr;text-align:center;justify-items:center}.wheel{width:170px}.hero p{margin-inline:auto}}
+.hub{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{50%{transform:scale(1.06)}}
+</style>
+<header class="hero">
+ <div class="hin">
+  <svg class="wheel" viewBox="0 0 200 212" aria-hidden="true">
+   <ellipse cx="100" cy="203" rx="70" ry="8" fill="#000" opacity=".35"/>
+   <circle cx="100" cy="100" r="98" fill="#14050b"/>
+   <g stroke="#14050b" stroke-width="3">
+    <path d="M100 100L100 8A92 92 0 0 1 179.67 54Z" fill="#2f7de1"/>
+    <path d="M100 100L179.67 54A92 92 0 0 1 179.67 146Z" fill="#e8438f"/>
+    <path d="M100 100L179.67 146A92 92 0 0 1 100 192Z" fill="#f2b705"/>
+    <path d="M100 100L100 192A92 92 0 0 1 20.33 146Z" fill="#a0612f"/>
+    <path d="M100 100L20.33 146A92 92 0 0 1 20.33 54Z" fill="#22a55a"/>
+    <path d="M100 100L20.33 54A92 92 0 0 1 100 8Z" fill="#f07b1f"/>
+   </g>
+   <circle cx="100" cy="100" r="92" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+   <path d="M30 70A75 75 0 0 1 170 70" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="10" stroke-linecap="round"/>
+   <g class="hub">
+    <circle cx="100" cy="104" r="34" fill="#7a0d1c"/>
+    <circle cx="100" cy="100" r="34" fill="#ff3346"/>
+    <ellipse cx="92" cy="88" rx="16" ry="8" fill="#fff" opacity=".45"/>
+    <text x="100" y="113" text-anchor="middle" font-family="Bungee,Impact" font-size="34" fill="#fff">?</text>
+   </g>
+  </svg>
+  <div>
+   <h1>Know&#8209;It&#8209;All</h1>
+   <p>The general-knowledge game for people who shout answers at the TV. Play solo, or take on your friends on one couch or across town.</p>
+   <p class="stat" id="stat">Loading the question bank…</p>
+  </div>
+ </div>
+</header>
+
+<style>
+main,.wrap{max-width:620px;margin:auto}
+.band{padding:24px max(4vw,16px) 6px}
+.band>p{margin:0 0 12px;color:var(--mute)}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:440px){.modes{grid-template-columns:1fr}}
+.mode{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;min-height:88px;box-shadow:0 2px 0 var(--line)}
+.mode:hover{transform:translateY(-1px);box-shadow:0 5px 0 var(--line)}
+.mode:active{transform:translateY(2px);box-shadow:none}
+.mode b{display:block;font-size:17px}.mode small{display:block;color:var(--mute);font-size:14px;line-height:1.35}
+.tok{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff6 0,#fff0 45%),var(--c);color:#fff;font:400 15px/1 Bungee,Impact,sans-serif;box-shadow:inset 0 -5px 0 #0003;text-shadow:0 1px 0 #0004}
+</style>
+<main id="home">
+ <section class="band">
+  <h2>Play solo</h2>
+  <div class="modes">
+   <button class="mode" data-go="climb" style="--c:#2f7de1"><span class="tok">15</span><span><b>The Climb</b><small>15 questions from easy to brutal. Reach a million points with four lifelines.</small></span></button>
+   <button class="mode" data-go="blitz" style="--c:#e8438f"><span class="tok">60</span><span><b>Blitz</b><small>60 seconds, as many as you can. Five in a row and every answer scores double.</small></span></button>
+   <button class="mode" data-go="wheel" style="--c:#22a55a"><span class="tok">6</span><span><b>Full Wheel</b><small>Spin, answer, and collect all six coloured wedges before your three lives run out.</small></span></button>
+   <button class="mode" data-go="chain" style="--c:#f07b1f"><span class="tok">250</span><span><b>The Chain</b><small>Each right answer grows the chain. Bank it before a wrong answer snaps it.</small></span></button>
+  </div>
+ </section>
+ <section class="band">
+  <h2>Play with friends</h2>
+  <div class="modes">
+   <button class="mode" data-go="faceoff" style="--c:#ff3346"><span class="tok">1v1</span><span><b>Face-Off</b><small>Two players, one phone, a buzzer each. Fastest finger answers; a wrong one hands over the steal.</small></span></button>
+   <button class="mode" data-go="pass" style="--c:#a0612f"><span class="tok">2-8</span><span><b>Pass &amp; Play</b><small>Up to 8 players take turns on one phone. First to 10 wins.</small></span></button>
+   <button class="mode" data-go="live" style="--c:#7b4ce0"><span class="tok">LIVE</span><span><b>Live Room</b><small>Coming soon: everyone on their own phone, buzzing in from the room or across town.</small></span></button>
+   <button class="mode" data-go="tag" style="--c:#16a3a8"><span class="tok">TAG</span><span><b>Tag</b><small>One question per turn, then it tags the next player. Keep a game going on this phone over days.</small></span></button>
+  </div>
+ </section>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.cat{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
+.cat i{width:14px;height:14px;border-radius:50%;background:var(--c);opacity:.35}
+.cat small{color:var(--mute);font-weight:400}
+.cat.on{border-color:var(--c)}.cat.on i{opacity:1}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:14px;background:light-dark(#f3e5dc,#341827);margin-top:12px}
+.seg button{min-height:40px;padding:6px 14px;border:0;border-radius:10px;background:none;font-weight:600;font-size:15px}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px #0003}
+.gen{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:4px}
+.gen .row2{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+input,select{min-height:46px;font-size:16px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);width:100%}
+select{width:auto}
+.btn{min-height:48px;padding:10px 20px;border-radius:14px;border:0;background:var(--red);color:#fff;font-weight:800;font-size:16px;box-shadow:inset 0 -4px 0 #0003}
+.btn:active{transform:translateY(2px)}
+.btn.ghost{background:none;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+.btn.big{font-size:20px;min-height:60px;padding-inline:34px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.packs{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.packs li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.packs li i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.packs li span{flex:1}.packs li small{color:var(--mute)}
+.packs button{border:0;background:none;color:var(--mute);min-height:40px;padding:0 8px}
+.recs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:480px){.recs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.recs div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.recs small{display:block;color:var(--mute);font-size:13px}
+.recs b{font:400 20px/1.2 Bungee,Impact,sans-serif;white-space:nowrap}
+footer{max-width:620px;margin:auto;padding:26px max(4vw,16px) 40px;font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+</style>
+ <section class="band">
+  <h2>Categories</h2>
+  <p>Choose what goes into every game. Tap to switch a category on or off.</p>
+  <div class="chips" id="cats"></div>
+  <div class="seg" data-k="src"><button data-a="seg" data-v="all">All questions</button><button data-a="seg" data-v="bank">Bank only</button></div>
+ </section>
+ <section class="band" hidden>
+  <h2>Fresh questions from Claude</h2>
+  <p>Ask for a pack on any topic, like Formula 1, 90s movies or the solar system, and it joins the game.</p>
+  <form class="gen" id="genf">
+   <input id="gtopic" maxlength="80" placeholder="Topic, e.g. Formula 1 legends" aria-label="Topic">
+   <button class="btn" id="gbtn" type="submit">Make a pack</button>
+   <div class="row2">
+    <select id="gcat" aria-label="Category colour"></select>
+    <select id="gn" aria-label="How many questions"><option value="10">10 questions</option><option value="20" selected>20 questions</option><option value="30">30 questions</option></select>
+   </div>
+  </form>
+  <p class="note" id="gnote"></p>
+  <ul class="packs" id="packs"></ul>
+ </section>
+ <section class="band">
+  <h2>Your records</h2>
+  <div class="recs" id="recs"></div>
+ </section>
+ <footer>
+  Questions come from: the <a href="https://github.com/uberspot/OpenTriviaQA">OpenTriviaQA</a> bank (CC BY-SA 4.0, some questions lean American and a few are dated), a South Africa set written for this game, and Claude packs if you have any. Records are kept on this device. <a href="https://github.com/tyronmsmithza/know-it-all">Source on GitHub</a>.
+ </footer>
+</main>
+
+<style>
+#play{padding-bottom:40px}
+.bar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:8px max(4vw,12px);background:var(--stage);color:#fff}
+.bar b{flex:1;text-align:center;font:400 18px/1 Bungee,Impact,sans-serif;color:var(--gold)}
+.bar button{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid #ffffff40;background:none;color:#fff;font-size:14px;font-weight:600}
+.wrap{padding:16px max(4vw,14px)}
+.k{margin:0 0 4px;color:var(--mute);font-weight:600;font-size:14px}
+.qc{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 6px 0 var(--line);margin:12px 0 18px}
+.qm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border-radius:999px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);font-weight:700}
+.chip i{width:16px;height:16px;border-radius:50%;background:var(--c)}
+.fresh,.diff{padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.qt{font-size:clamp(20px,5.2vw,25px);line-height:1.25;margin:4px 0 14px;font-weight:800;text-wrap:balance}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:520px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;min-height:58px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:17px;transition:transform .12s}
+.opt b{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--stage);color:var(--gold);font:400 14px/1 Bungee,Impact,sans-serif}
+.opt:hover:not(:disabled){border-color:var(--c)}
+.opt.ok{background:var(--ok);border-color:var(--ok);color:#fff;opacity:1}
+.opt.no{background:var(--no);border-color:var(--no);color:#fff;opacity:1;animation:shake .35s}
+.opt.dim{opacity:.4}.opt.gone{visibility:hidden}
+.opt:disabled{cursor:default}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.tbar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:-4px 0 14px}
+.tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--red),var(--gold))}
+.fact{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c) 12%,transparent);font-size:15px}
+.ansline{margin:12px 0 0;font-size:17px}
+.row{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.big{font:400 clamp(28px,8vw,40px)/1 Bungee,Impact,sans-serif;color:var(--gold);text-shadow:0 2px 0 #7a1630;white-space:nowrap}
+.right{text-align:right}
+.ladder{display:flex;gap:4px;margin:0 0 12px}
+.ladder span{flex:1;height:12px;border-radius:4px;background:var(--line)}
+.ladder .done{background:var(--gold)}.ladder .now{background:var(--red);animation:pulse 1.2s infinite}
+.ladder .safe{outline:2px solid var(--gold);outline-offset:1px}
+.lifes{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.lifes button{min-height:44px;padding:6px 14px;border-radius:999px;border:2px solid var(--gold);background:none;font-weight:800}
+.lifes button:disabled{border-color:var(--line);color:var(--mute);text-decoration:line-through}
+.poll{display:grid;gap:6px;margin:12px 0 0;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.poll div{display:grid;grid-template-columns:24px minmax(0,1fr) 42px;gap:8px;align-items:center;font-weight:700}
+.poll span{height:14px;border-radius:6px;background:var(--gold)}
+.say{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.res{text-align:center;padding:30px 0}
+.bignum{font:400 clamp(44px,14vw,76px)/1 Bungee,Impact,sans-serif;color:var(--gold);text-shadow:0 4px 0 #7a1630;overflow-wrap:anywhere}
+.rec{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--gold);color:#2a0f1c;font-weight:800}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.board{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.board li{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:600}
+.board li.cur{border:2px solid var(--red)}
+.board b{font:400 20px/1 Bungee,Impact,sans-serif}
+.board .gone{opacity:.5}
+.handoff{text-align:center;padding:24px 0}
+.bigname{font:400 clamp(36px,11vw,58px)/1.05 Bungee,Impact,sans-serif;color:var(--red);margin:6px 0 22px;overflow-wrap:anywhere}
+.buzzer{width:min(56vw,230px);aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 38% 30%,#ff8a95 0,#ff3346 38%,#b5122a 100%);box-shadow:0 12px 0 #6e0717,0 20px 30px #0006;color:#fff;font:400 clamp(26px,8vw,38px)/1 Bungee,Impact,sans-serif;display:block;margin:12px auto 22px;text-shadow:0 2px 0 #0004}
+.buzzer:active:not(:disabled){transform:translateY(10px);box-shadow:0 2px 0 #6e0717,0 6px 12px #0006}
+.buzzer:disabled{filter:grayscale(1);opacity:.5}
+.lock,.revl{text-align:center;font-weight:800;font-size:18px;margin:18px 0}
+.hearts{display:flex;gap:4px}.hearts svg{width:24px;height:24px}
+.spin{display:block;width:min(78vw,300px);height:auto;margin:6px auto 0}
+.spin .rot{transition:transform 2.6s cubic-bezier(.15,.85,.2,1);transform-box:fill-box;transform-origin:center}
+.links{display:flex;flex-direction:column-reverse;gap:4px}
+.links span{padding:4px 10px;border-radius:999px;background:var(--line);text-align:center;font:400 14px/1.4 Bungee,Impact,sans-serif}
+.links .got{background:var(--gold);color:#2a0f1c}.links .nxt{outline:2px dashed var(--red)}
+.chainbox{display:grid;grid-template-columns:90px minmax(0,1fr);gap:14px;align-items:start}
+.code{font:400 clamp(44px,15vw,72px)/1 Bungee,Impact,sans-serif;letter-spacing:.08em;color:var(--gold);text-shadow:0 4px 0 #7a1630;text-align:center;margin:6px 0}
+.card2{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.card2 h3{margin:0 0 10px;font-size:18px}
+.field{display:grid;gap:6px;margin:0 0 12px;font-weight:600;font-size:15px}
+.plist{display:grid;gap:8px;margin-bottom:10px}
+.plist div{display:flex;gap:8px}
+.plist button{min-width:46px;border-radius:12px;border:2px solid var(--line);background:none}
+.big-msg{font:400 clamp(24px,7vw,34px)/1.1 Bungee,Impact,sans-serif;text-align:center;color:var(--red);margin:18px 0 8px;overflow-wrap:anywhere}
+.cd{font:400 22px/1 Bungee,Impact,sans-serif;color:var(--red)}
+.log{list-style:none;padding:0;margin:6px 0;font-size:15px}
+.log li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}
+.log li span{flex:1}.log small{color:var(--mute);white-space:nowrap}
+.okc{color:var(--ok);font-weight:800}.noc{color:var(--no);font-weight:800}
+body.fo .hero,body.fo #home{display:none}
+.fo{position:fixed;inset:0;z-index:5;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);background:var(--bg)}
+.half{padding:12px 16px;overflow:auto;display:flex;flex-direction:column;justify-content:center;border-top:6px solid var(--pc)}
+.half.flip{transform:rotate(180deg)}
+.half .qt{font-size:clamp(17px,4.4vw,22px);text-align:center;margin:4px 0 8px}
+.half .buzzer{width:min(30vh,190px);margin:6px auto 14px;background:radial-gradient(circle at 38% 30%,#fff8 0,var(--pc) 42%,color-mix(in srgb,var(--pc) 60%,#000) 100%)}
+.half .opts{grid-template-columns:repeat(2,minmax(0,1fr))}.half .opt{min-height:48px;font-size:15px}
+.hp{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+.hs{font:400 28px/1 Bungee,Impact,sans-serif;color:var(--pc)}
+.mid{background:var(--stage);color:#fff;text-align:center;padding:8px;font-weight:700;font-size:14px}
+.x{position:fixed;right:8px;top:50%;translate:0 -50%;z-index:6;width:44px;height:44px;border-radius:50%;border:0;background:#0006;color:#fff;font-size:22px}
+#toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:9;max-width:90vw;padding:12px 18px;border-radius:14px;background:var(--stage);color:#fff;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+<section id="play" hidden></section>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('kia.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('kia.'+k,JSON.stringify(v))}catch(e){}}};
+const CATS={geo:{n:'Geography',c:'#2f7de1'},ent:{n:'Entertainment',c:'#e8438f'},his:{n:'History',c:'#e0a800'},art:{n:'Arts & Literature',c:'#a0612f'},sci:{n:'Science & Nature',c:'#22a55a'},spo:{n:'Sport & Leisure',c:'#f07b1f'},gen:{n:'General Knowledge',c:'#16a3a8'},rsa:{n:'South Africa',c:'#7b4ce0'}};
+const ORDER=Object.keys(CATS), WHEEL=['geo','ent','his','art','sci','spo'];
+const S={cats:LS.get('cats',ORDER).filter(k=>CATS[k]),src:LS.get('src','all'),mute:LS.get('mute',false),best:LS.get('best',{}),name:LS.get('name','')};
+if(!S.cats.length)S.cats=[...ORDER];
+let BANK=[],ALL=[],PACKS=LS.get('packs',[]),SEEN=new Set(LS.get('seen',[])),SAMPLE=null,ROOM=null,DB=null,ACT={},T=[],CLEAN=[];
+const fmt=n=>Number(n).toLocaleString('en-ZA');
+const rnd=n=>Math.floor(Math.random()*n);
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const mkcode=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(32)]).join('');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const later=(f,ms)=>{const id=setTimeout(f,ms);T.push(id);return id};
+const every=(f,ms)=>{const id=setInterval(f,ms);T.push(id);return id};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
+
+/* ---------- sound ---------- */
+let AC;
+function sfx(k){if(S.mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const P={ok:[660,990,'triangle'],no:[190,110,'sawtooth'],buzz:[330,330,'square'],win:[523,1046,'triangle'],bank:[880,1320,'sine']}[k];const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=P[2];o.frequency.setValueAtTime(P[0],t);o.frequency.linearRampToValueAtTime(P[1],t+.18);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.42)}catch(e){}}
+
+/* ---------- questions ---------- */
+const packQs=()=>PACKS.flatMap(p=>p.qs.map((x,k)=>({id:'p'+p.id+'-'+k,c:p.c,q:x[0],a:x[1],w:x[2],d:x[3]||2,x:x[4]||'',s:'c'})));
+function rebuild(){ALL=BANK.concat(packQs())}
+const pool=(cats,d)=>ALL.filter(q=>cats.includes(q.c)&&(S.src==='all'||(S.src==='packs')===(q.s==='c'))&&(!d||q.d===d));
+let seenT;
+function pick({cats=S.cats,d=0}={}){
+ let p=pool(cats,d);if(!p.length&&d)p=pool(cats,0);if(!p.length)p=ALL.filter(q=>cats.includes(q.c));if(!p.length)p=ALL;if(!p.length)return null;
+ let f=p.filter(q=>!SEEN.has(q.id));if(!f.length){p.forEach(q=>SEEN.delete(q.id));f=p}
+ const q=f[rnd(f.length)];SEEN.add(q.id);clearTimeout(seenT);seenT=setTimeout(()=>LS.set('seen',[...SEEN].slice(-4000)),800);return deal(q)}
+function deal(q){const o=shuf([q.a,...q.w.slice(0,3)]);return{...q,o,ans:o.indexOf(q.a)}}
+const QSPEC='Return ONLY a JSON array, no other text. Each item: {"q": the question (under 120 characters), "a": the correct answer (under 40 characters), "w": [three believable wrong answers of the same kind, all different from the answer], "d": difficulty 1 easy, 2 medium or 3 hard, "x": one short sentence with an interesting fact that explains the answer}. Every fact must be accurate and stable over time: avoid anything "current", records that may since have changed, or events after 2024. No two questions alike.';
+async function genQs(prompt){
+ const v=await SAMPLE.json(prompt,{modelTier:'default'});
+ const arr=Array.isArray(v)?v:(v&&Array.isArray(v.questions)?v.questions:[]);
+ return arr.filter(x=>x&&typeof x.q==='string'&&x.a!=null&&Array.isArray(x.w)&&x.w.length>=3).map(x=>({q:x.q.slice(0,220),a:String(x.a).slice(0,70),w:x.w.slice(0,3).map(s=>String(s).slice(0,70)),d:[1,2,3].includes(+x.d)?+x.d:2,x:typeof x.x==='string'?x.x.slice(0,240):'',c:CATS[x.c]?x.c:null})).filter(x=>!x.w.includes(x.a)&&new Set(x.w).size===3)}
+
+/* ---------- shared UI ---------- */
+function bar(t){return `<div class="bar"><button data-a="home">← Home</button><b>${esc(t)}</b><button data-a="mute">${S.mute?'Sound off':'Sound on'}</button></div>`}
+function qCard(q,o={}){
+ const C=CATS[q.c]||CATS.gen,rev=!!o.rev,hide=o.hide||[];
+ const opts=o.opts===false?'':`<div class="opts">${q.o.map((t,i)=>{let c='';if(rev)c=i===q.ans?'ok':i===o.pk?'no':'dim';if(hide.includes(i))c+=' gone';return `<button class="opt ${c}" data-a="${o.act||'pick'}" data-i="${i}" ${rev||hide.includes(i)||o.lock?'disabled':''}><b>${'ABCD'[i]}</b><span>${esc(t)}</span></button>`}).join('')}</div>`;
+ return `<article class="qc" style="--c:${C.c}"><div class="qm"><span class="chip"><i></i>${esc(C.n)}</span>${q.s==='c'?'<span class="fresh">Fresh from Claude</span>':''}${q.s!=='o'&&q.d?`<span class="diff">${['','Easy','Medium','Hard'][q.d]}</span>`:''}</div><h3 class="qt">${esc(q.q)}</h3>${o.timer?'<div class="tbar"><i id="tb"></i></div>':''}${opts}${o.showAns?`<p class="ansline">Answer: <b>${esc(q.a)}</b></p>`:''}${rev&&q.x?`<p class="fact">${esc(q.x)}</p>`:''}</article>`}
+function qTimer(sec,onEnd){const t0=Date.now();let id=every(()=>{const f=1-(Date.now()-t0)/(sec*1000);const b=$('#tb');if(b)b.style.width=Math.max(0,f*100)+'%';if(f<=0){clearInterval(id);onEnd()}},100);return()=>clearInterval(id)}
+function start(){stopAll();$('#home').hidden=true;$('.hero').hidden=true;$('#play').hidden=false;ACT={};scrollTo(0,0)}
+function stopAll(){T.forEach(clearTimeout);T=[];CLEAN.splice(0).forEach(f=>{try{f()}catch(e){}});document.body.classList.remove('fo')}
+function goHome(){stopAll();ACT={};$('#play').hidden=true;$('#play').innerHTML='';$('#home').hidden=false;$('.hero').hidden=false;renderHome();scrollTo(0,0)}
+const paint=h=>{$('#play').innerHTML=h};
+function result({title,big,unit='',lines=[],again,key,val,low}){
+ T.forEach(clearTimeout);T=[];let rec='';
+ if(key!=null){const b=S.best[key];if(b==null||(low?val<b:val>b)){S.best[key]=val;LS.set('best',S.best);if(b!=null||val>0)rec='<p class="rec">New personal best</p>'}}
+ sfx('win');
+ paint(`${bar(title)}<div class="wrap"><div class="res"><p class="k">${esc(title)}</p><div class="bignum">${esc(big)}</div><p>${esc(unit)}</p>${rec}${lines.map(l=>`<p>${l}</p>`).join('')}<div class="btns"><button class="btn big" data-a="again">Play again</button><button class="btn ghost" data-a="home">Home</button></div></div></div>`);
+ ACT={again}}
+const segv=k=>$(`.seg[data-k="${k}"] .on`)?.dataset.v;
+const segH=(k,vals,def,lab=v=>v)=>`<div class="seg" data-k="${k}">${vals.map(v=>`<button type="button" data-a="seg" data-v="${v}" class="${v==def?'on':''}">${lab(v)}</button>`).join('')}</div>`;
+const need=()=>{if(!ALL.length){toast('Questions are still loading…');return true}return false};
+
+/* ---------- THE CLIMB ---------- */
+const LAD=[100,200,300,500,1000,2000,4000,8000,16000,32000,64000,125000,250000,500000,1000000],SAFE=[4,9];
+function climbSetup(){start();paint(`${bar('The Climb')}<div class="wrap"><div class="card2"><h3>How it works</h3><p>Fifteen questions get harder as you climb. Hit 1,000 and 32,000 points and those are safe, even if you slip later. One wrong answer and you fall to your last safe level, or walk away whenever you like.</p><p>Lifelines, once each: <b>50:50</b> removes two wrong answers, <b>Crowd</b> polls the studio audience, <b>Swap</b> changes the question${SAMPLE?', and <b>Phone Claude</b> calls a friend who knows a bit about everything':''}.</p></div><div class="btns"><button class="btn big" data-a="go">Start the climb</button>${SAMPLE?'<button class="btn ghost" data-a="ai">Claude writes my ladder</button>':''}</div><p class="note" id="aint"></p></div>`);
+ ACT.go=()=>{if(!need())climb()};
+ ACT.ai=async b=>{b.disabled=true;$('#aint').textContent='Claude is writing 15 questions for your categories. This takes about 20 seconds…';
+  try{const names=S.cats.map(k=>`${k} (${CATS[k].n})`).join(', ');let qs=await genQs(`Write 15 multiple-choice quiz questions for a game-show ladder, spread across these categories: ${names}. Questions 1-5 are easy (d 1), 6-10 medium (d 2), 11-15 hard (d 3), in that order. Add a "c" field holding the category key (the short code before the brackets). ${QSPEC}`);
+   if(qs.length<15)throw new Error('short');climb(qs.slice(0,15).map((x,i)=>deal({...x,id:'ai'+i,c:x.c||S.cats[i%S.cats.length],s:'c'})))}
+  catch(e){b.disabled=false;$('#aint').textContent='Claude could not write the ladder just now. Start the climb with the question bank instead.'}}}
+function climb(qs=null){
+ start();let i=0,q,hide=[],note='',lock=false,life={ff:1,crowd:1,swap:1,phone:SAMPLE?1:0};
+ const getQ=()=>qs?qs[i]:pick({d:i<5?1:i<10?2:3});
+ const safe=()=>{let s=0;SAFE.forEach(k=>{if(i>k)s=LAD[k]});return s};
+ const won=()=>i?LAD[i-1]:0;
+ q=getQ();
+ function draw(rev,pk){paint(`${bar('The Climb')}<div class="wrap"><div class="ladder">${LAD.map((v,k)=>`<span class="${k<i?'done':''} ${k===i?'now':''} ${SAFE.includes(k)?'safe':''}" title="${fmt(v)}"></span>`).join('')}</div>
+  <div class="row"><div><p class="k">Question ${i+1} of 15, playing for</p><div class="big">${fmt(LAD[i])}</div></div><div class="right"><p class="k">Safe</p><b>${fmt(safe())}</b></div></div>
+  <div class="lifes">${[['ff','50:50'],['crowd','Crowd'],['swap','Swap'],['phone','Phone Claude']].filter(([k])=>k!=='phone'||SAMPLE).map(([k,l])=>`<button data-a="ll" data-k="${k}" ${!life[k]||rev?'disabled':''}>${l}</button>`).join('')}</div>${note}
+  ${qCard(q,{rev,pk,hide})}<div class="btns"><button class="btn ghost" data-a="walk" ${rev?'disabled':''}>Walk away with ${fmt(won())}</button></div></div>`)}
+ ACT.ll=b=>{const k=b.dataset.k;if(!life[k]||lock)return;life[k]=0;
+  if(k==='ff'){hide=shuf([0,1,2,3].filter(x=>x!==q.ans)).slice(0,2)}
+  if(k==='swap'){const n=pick({d:q.d||2});if(n)q=n;hide=[];note=''}
+  if(k==='crowd'){const live=[0,1,2,3].filter(x=>!hide.includes(x));const base=[0,.7,.55,.42][q.d||2]+Math.random()*.2;let rest=live.filter(x=>x!==q.ans).map(()=>Math.random()+.2);const sum=rest.reduce((a,b)=>a+b,0);const pc={};pc[q.ans]=base;live.filter(x=>x!==q.ans).forEach((x,n)=>pc[x]=(1-base)*rest[n]/sum);
+   note=`<div class="poll">${[0,1,2,3].filter(x=>!hide.includes(x)).map(x=>{const v=Math.round(pc[x]*100);return `<div><b>${'ABCD'[x]}</b><span style="width:${v}%"></span><small>${v}%</small></div>`}).join('')}</div>`}
+  if(k==='phone'){const asked=q;note='<p class="say">Ringing Claude…</p>';
+   SAMPLE(`You are a friend who got a phone call during a TV quiz show. Question: ${q.q}\nOptions: ${q.o.map((t,n)=>`${'ABCD'[n]}) ${t}`).filter((t,n)=>!hide.includes(n)).join('; ')}\nReply in under 35 words, casual and spoken, giving the letter you'd pick and how sure you are as a percentage. Be honest when unsure.`,{modelTier:'quick'})
+    .then(r=>{if(q!==asked||lock)return;note=`<div class="say"><b>Claude:</b> ${esc(r.text)}</div>`;draw()}).catch(()=>{if(q!==asked||lock)return;note='<p class="say">No answer. Claude didn\'t pick up.</p>';draw()})}
+  draw()};
+ ACT.walk=()=>result({title:'The Climb',big:fmt(won()),unit:'points banked: you walked away',lines:[`You stopped at question ${i+1}.`],again:climbSetup,key:'climb',val:won()});
+ ACT.pick=b=>{if(lock)return;lock=true;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');draw(true,pk);
+  later(()=>{if(ok){i++;if(i===15)return result({title:'The Climb',big:'1,000,000',unit:'points. All fifteen right. Genuine know-it-all.',again:climbSetup,key:'climb',val:1e6});q=getQ();hide=[];note='';lock=false;draw()}
+   else{const s=safe();result({title:'The Climb',big:fmt(s),unit:'points',lines:[`Question ${i+1} got you. The answer was <b>${esc(q.a)}</b>.`],again:climbSetup,key:'climb',val:s})}},q.x?2600:1500)};
+ draw()}
+
+/* ---------- BLITZ ---------- */
+function blitz(){if(need())return;start();let sc=0,st=0,n=0,right=0,q=pick(),lock=false;const end=Date.now()+60000;
+ function draw(rev,pk){paint(`${bar('Blitz')}<div class="wrap"><div class="row"><div><p class="k">Time</p><div class="big" id="tm">${Math.max(0,Math.ceil((end-Date.now())/1000))}</div></div><div class="right"><p class="k">${st>=5?'Double points!':`Streak ${st}`}</p><div class="big">${sc}</div></div></div>${qCard(q,{rev,pk})}</div>`)}
+ every(()=>{const l=Math.max(0,Math.ceil((end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=l;if(l<=0)result({title:'Blitz',big:sc,unit:'points in 60 seconds',lines:[`${right} right out of ${n}.`],again:blitz,key:'blitz',val:sc})},200);
+ ACT.pick=b=>{if(lock)return;lock=true;n++;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');if(ok){right++;st++;sc+=st>5?2:1}else st=0;draw(true,pk);later(()=>{q=pick();lock=false;draw()},ok?450:1100)};
+ draw()}
+
+/* ---------- FULL WHEEL ---------- */
+const PTS=[[100,8],[179.67,54],[179.67,146],[100,192],[20.33,146],[20.33,54]];
+const heart=on=>`<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="${on?'#ff3346':'none'}" stroke="#ff3346" stroke-width="2"/></svg>`;
+function wheelSvg(have,rot){return `<svg class="spin" viewBox="0 0 200 222" aria-label="Category wheel"><ellipse cx="100" cy="212" rx="70" ry="8" fill="#000" opacity=".25"/><circle cx="100" cy="110" r="98" fill="#14050b"/><g class="rot" id="rot" style="transform:rotate(${rot}deg)"><g transform="translate(0 10)" stroke="#14050b" stroke-width="3">${WHEEL.map((k,n)=>{const a=PTS[n],b=PTS[(n+1)%6];return `<path d="M100 100L${a[0]} ${a[1]}A92 92 0 0 1 ${b[0]} ${b[1]}Z" fill="${CATS[k].c}" opacity="${have.has(k)?1:.35}"/>`}).join('')}</g></g><circle cx="100" cy="110" r="26" fill="#ff3346"/><ellipse cx="94" cy="101" rx="11" ry="5" fill="#fff" opacity=".45"/><path d="M92 0h16l-8 16z" fill="#fff" stroke="#14050b" stroke-width="2"/></svg>`}
+function wheel(){if(need())return;start();let have=new Set(),lives=3,turns=0,rot=0,shown=0,ph='spin',cat=null,q=null,msg='Spin to choose a category.',lock=false,stop=()=>{};
+ function draw(rev,pk){paint(`${bar('Full Wheel')}<div class="wrap"><div class="row"><div class="hearts" aria-label="${lives} lives">${[0,1,2].map(n=>heart(n<lives)).join('')}</div><p class="k">Wedges ${have.size}/6 · Turn ${turns}</p></div>${ph==='q'?qCard(q,{rev,pk,timer:!rev}):`${wheelSvg(have,shown)}<p class="revl">${esc(msg)}</p><div class="btns"><button class="btn big" data-a="spin" ${ph!=='spin'?'disabled':''}>Spin</button></div>`}<div class="chips">${WHEEL.map(k=>`<span class="cat ${have.has(k)?'on':''}" style="--c:${CATS[k].c}"><i></i>${CATS[k].n}</span>`).join('')}</div></div>`)}
+ ACT.spin=()=>{if(ph!=='spin')return;ph='spinning';const k=rnd(6);cat=WHEEL[k];const tgt=((-30-60*k)%360+360)%360;shown=rot;rot+=1440+((tgt-rot%360)+360)%360;msg='Spinning…';draw();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{const r=$('#rot');if(r)r.style.transform=`rotate(${rot}deg)`}));
+  later(()=>{shown=rot;turns++;q=pick({cats:[cat]});ph='q';lock=false;draw();stop=qTimer(20,()=>answer(-1))},2800)};
+ ACT.pick=b=>answer(+b.dataset.i);
+ function answer(pk){if(lock)return;lock=true;stop();const ok=pk===q.ans;sfx(ok?'ok':'no');draw(true,pk);
+  if(ok){msg=have.has(cat)?`Right! You already had ${CATS[cat].n}. Spin again.`:`Right! ${CATS[cat].n} wedge won.`;have.add(cat)}else{lives--;msg=pk<0?`Time's up. The answer was ${q.a}.`:`Wrong. It was ${q.a}.`}
+  later(()=>{if(have.size===6)return result({title:'Full Wheel',big:turns,unit:'turns to fill the wheel',lines:[`With ${lives} ${lives===1?'life':'lives'} to spare.`],again:wheel,key:'wheel',val:turns,low:true});
+   if(!lives)return result({title:'Full Wheel',big:`${have.size}/6`,unit:'wedges before the lives ran out',again:wheel});ph='spin';draw()},q.x?2600:1600)}
+ draw()}
+
+/* ---------- THE CHAIN ---------- */
+const CH=[1,2,5,10,25,50,100,250];
+function chain(){if(need())return;start();let lvl=0,bank=0,q=pick(),lock=false;const end=Date.now()+150000;
+ const fin=()=>result({title:'The Chain',big:fmt(bank),unit:'banked in two and a half minutes',lines:lvl?[`${fmt(CH[lvl-1])} was still in the chain when time ran out.`]:[],again:chain,key:'chain',val:bank});
+ function draw(rev,pk){const t=Math.max(0,Math.ceil((end-Date.now())/1000));paint(`${bar('The Chain')}<div class="wrap"><div class="row"><div><p class="k">Time</p><div class="big" id="tm">${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</div></div><div class="right"><p class="k">Banked</p><div class="big">${fmt(bank)}</div></div></div>
+  <div class="chainbox"><div><div class="links">${CH.map((v,k)=>`<span class="${k<lvl?'got':''} ${k===lvl?'nxt':''}">${v}</span>`).join('')}</div><button class="btn" style="width:100%;margin-top:10px" data-a="bank" ${lvl?'':'disabled'}>Bank ${lvl?CH[lvl-1]:''}</button></div><div>${qCard(q,{rev,pk})}</div></div></div>`)}
+ every(()=>{const t=Math.max(0,Math.ceil((end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;if(t<=0)fin()},250);
+ ACT.bank=()=>{if(!lvl)return;bank+=CH[lvl-1];lvl=0;sfx('bank');draw()};
+ ACT.pick=b=>{if(lock)return;lock=true;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');if(ok){lvl++;if(lvl===CH.length){bank+=CH[lvl-1];lvl=0;toast('Full chain! 250 banked automatically.')}}else{if(lvl)toast(`Chain broken. ${CH[lvl-1]} lost.`);lvl=0}draw(true,pk);later(()=>{q=pick();lock=false;draw()},ok?500:1200)};
+ draw()}
+
+/* ---------- FACE-OFF ---------- */
+function faceSetup(){start();paint(`${bar('Face-Off')}<div class="wrap"><div class="card2"><h3>Two players, one phone</h3><p>Lay the phone flat between you. Each of you gets half the screen and a buzzer. Buzz first to answer. Get it wrong and your opponent can steal it. On a keyboard, A and L are the buzzers.</p>
+ <label class="field">Bottom player<input id="p0" maxlength="16" value="${esc(S.name||'Player 1')}"></label><label class="field">Top player<input id="p1" maxlength="16" value="Player 2"></label><p class="k">First to</p>${segH('ft',[5,7,10],7)}</div><div class="btns"><button class="btn big" data-a="go">Face off</button></div></div>`);
+ ACT.go=()=>{if(need())return;const n=[$('#p0').value.trim()||'Player 1',$('#p1').value.trim()||'Player 2'];faceoff(n,+segv('ft'))}}
+function faceoff(names,target){start();document.body.classList.add('fo');const sc=[0,0];let q,ph,who,tried,msg,stop=()=>{};
+ function next(){q=pick();ph='open';who=-1;tried=[];msg='';draw();stop();stop=qTimer(15,()=>{if(ph==='open')reveal('Nobody buzzed in time.')})}
+ function reveal(m){stop();ph='rev';msg=m;draw();later(()=>{const w=sc.findIndex(s=>s>=target);if(w>=0){document.body.classList.remove('fo');return result({title:'Face-Off',big:names[w],unit:`wins ${sc[w]} – ${sc[1-w]}`,again:()=>faceoff(names,target)})}next()},q.x?2800:2000)}
+ function half(p){let body;
+  if(ph==='open')body=tried.includes(p)?`<p class="lock">Locked out. ${esc(names[1-p])} can steal.</p>`:`<button class="buzzer" data-a="buzz" data-p="${p}" aria-label="Buzz for ${esc(names[p])}">Buzz</button>`;
+  else if(ph==='ans')body=who===p?`<div class="tbar"><i id="tb"></i></div><div class="opts">${q.o.map((t,i)=>`<button class="opt" data-a="fpick" data-i="${i}"><b>${'ABCD'[i]}</b><span>${esc(t)}</span></button>`).join('')}</div>`:`<p class="lock">${esc(names[who])} is answering…</p>`;
+  else body=`<p class="revl">${esc(msg)}</p><p class="ansline" style="text-align:center">Answer: <b>${esc(q.a)}</b></p>`;
+  return `<div class="half ${p?'flip':''}" style="--pc:${p?'#2f7de1':'#ff3346'};--c:${(CATS[q.c]||CATS.gen).c}"><div class="hp"><span>${esc(names[p])}</span><span class="hs">${sc[p]}</span></div><h3 class="qt">${esc(q.q)}</h3>${body}</div>`}
+ function draw(){paint(`<div class="fo">${half(1)}<div class="mid">${esc((CATS[q.c]||CATS.gen).n)} · first to ${target}</div>${half(0)}<button class="x" data-a="home" aria-label="Quit">×</button></div>`)}
+ function buzz(p){if(ph!=='open'||tried.includes(p))return;stop();sfx('buzz');who=p;ph='ans';draw();stop=qTimer(8,()=>answer(-1))}
+ function answer(i){if(ph!=='ans')return;stop();if(i===q.ans){sfx('ok');sc[who]++;reveal(`${names[who]} got it!`)}else{sfx('no');tried.push(who);if(tried.length<2){ph='open';who=-1;draw();stop=qTimer(8,()=>{if(ph==='open')reveal('No steal. Nobody got it.')})}else reveal('Both wrong!')}}
+ ACT.buzz=b=>buzz(+b.dataset.p);ACT.fpick=b=>answer(+b.dataset.i);
+ ACT.key=e=>{const k=e.key.toLowerCase();if(k==='a')buzz(0);if(k==='l')buzz(1)};
+ next()}
+
+/* ---------- PASS & PLAY ---------- */
+function passSetup(){start();let pl=LS.get('players',[S.name||'Player 1','Player 2']);
+ function draw(){paint(`${bar('Pass & Play')}<div class="wrap"><div class="card2"><h3>Who's playing?</h3><div class="plist">${pl.map((n,i)=>`<div><input data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1}">${pl.length>2?`<button data-a="rm" data-i="${i}" aria-label="Remove">×</button>`:''}</div>`).join('')}</div>${pl.length<8?'<button class="btn ghost" data-a="add">Add a player</button>':''}
+  <p class="k" style="margin-top:14px">First to</p>${segH('ft',[5,10,15],10)}<p class="k" style="margin-top:12px">Answer clock</p>${segH('tm',['20','off'],'20',v=>v==='off'?'No clock':'20 seconds')}</div><div class="btns"><button class="btn big" data-a="go">Start</button></div></div>`)}
+ const read=()=>{document.querySelectorAll('.plist input').forEach(x=>pl[+x.dataset.i]=x.value)};
+ ACT.add=()=>{read();pl.push(`Player ${pl.length+1}`);draw()};ACT.rm=b=>{read();pl.splice(+b.dataset.i,1);draw()};
+ ACT.go=()=>{if(need())return;read();pl=pl.map((n,i)=>n.trim()||`Player ${i+1}`);LS.set('players',pl);pass(pl,+segv('ft'),segv('tm')!=='off')};draw()}
+function pass(pl,target,timed){start();const sc=pl.map(()=>0);let t=0,q,stop=()=>{},lock;
+ const board=()=>`<ol class="board">${pl.map((n,i)=>`<li class="${i===t?'cur':''}"><span>${esc(n)}</span><b>${sc[i]}</b></li>`).join('')}</ol>`;
+ function hand(){stop();paint(`${bar('Pass & Play')}<div class="wrap"><div class="handoff"><p class="k">Pass the phone to</p><div class="bigname">${esc(pl[t])}</div><button class="btn big" data-a="ready">I'm ready</button><p class="note">First to ${target} wins</p></div>${board()}</div>`)}
+ function draw(rev,pk){paint(`${bar('Pass & Play')}<div class="wrap"><p class="k">${esc(pl[t])}'s question</p>${qCard(q,{rev,pk,timer:timed&&!rev})}${board()}</div>`)}
+ ACT.ready=()=>{q=pick();lock=false;draw();if(timed)stop=qTimer(20,()=>done(-1))};
+ ACT.pick=b=>done(+b.dataset.i);
+ function done(i){if(lock)return;lock=true;stop();const ok=i===q.ans;sfx(ok?'ok':'no');if(ok)sc[t]++;draw(true,i);
+  later(()=>{if(sc[t]>=target)return result({title:'Pass & Play',big:pl[t],unit:'wins!',lines:[pl.map((n,k)=>`${esc(n)} ${sc[k]}`).join(' · ')],again:()=>pass(pl,target,timed)});t=(t+1)%pl.length;hand()},q.x?2600:1700)}
+ hand()}
+
+/* ---------- LIVE ROOM ---------- */
+const P={};
+async function getRoom(){return ROOM||await Promise.race([P.room||Promise.resolve(null),sleep(5000).then(()=>null)])}
+async function liveMenu(){start();paint(`${bar('Live Room')}<div class="wrap"><p class="note">Connecting…</p></div>`);const room=await getRoom();
+ if(!room){paint(`${bar('Live Room')}<div class="wrap"><div class="card2"><h3>Live Room is coming soon</h3><p>Online rooms, where everyone plays on their own phone, are the next thing being built for this version.</p><p>On one phone tonight? Try Face-Off or Pass &amp; Play.</p></div></div>`);return}
+ paint(`${bar('Live Room')}<div class="wrap"><div class="card2"><h3>Host a game</h3><p>Your screen shows the questions and controls the game. Put it on a laptop or TV for a room, or host on your phone for a remote game.</p><p class="k">How do players answer?</p>${segH('sty',['shout','tap'],'shout',v=>v==='shout'?'Buzz &amp; shout it':'Tap the answer')}<p class="note" id="stynote">First to buzz says the answer out loud, and you judge it.</p><p class="k" style="margin-top:12px">First to</p>${segH('ft',[5,10,15],10)}<div class="btns" style="justify-content:start"><button class="btn" data-a="host">Open a room</button></div></div>
+ <div class="card2"><h3>Join a game</h3><label class="field">Your name<input id="jn" maxlength="16" value="${esc(S.name)}" placeholder="Name"></label><label class="field">Room code<input id="jc" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"></label><button class="btn" data-a="join">Join</button></div>
+ <p class="note">Everyone needs this app's claude.ai link. Share it from the Share button on claude.ai.</p></div>`);
+ ACT.host=()=>{if(!need())host(segv('sty'),+segv('ft'))};
+ ACT.join=()=>{const n=$('#jn').value.trim(),c=$('#jc').value.trim().toUpperCase();if(!n)return toast('Add your name');if(!/^[A-Z0-9]{4}$/.test(c))return toast('Room codes are 4 letters');S.name=n;LS.set('name',n);joinRoom(c,n)};
+ ACT.segChange=k=>{if(k==='sty'){const e=$('#stynote');if(e)e.textContent=segv('sty')==='shout'?'First to buzz says the answer out loud, and you judge it.':'Everyone picks on their phone. Right answers score 1, the fastest right answer scores 2.'}}}
+async function host(style,target){start();const code=mkcode(4);let R;
+ paint(`${bar('Live Room')}<div class="wrap"><p class="note">Opening room…</p></div>`);
+ try{R=await ROOM.join('kia-'+code.toLowerCase())}catch(e){paint(`${bar('Live Room')}<div class="wrap"><p class="note">Couldn't open a room right now. Try again in a moment.</p></div>`);return}
+ CLEAN.push(()=>R.leave());
+ const st={code,style,target,ph:'lobby',seq:0,r:0,q:null,ans:null,buz:null,locked:[],sc:{},nm:{},win:null,msg:'',res:{}};let q=null,picks={},present=[],tmo=null;
+ const pub=()=>{R.presence({role:'h',st:JSON.parse(JSON.stringify(st))}).catch(()=>{});draw()};
+ const nm=p=>st.nm[p]||'Player';
+ R.onPeers(ch=>{let chg=false;present=[];
+  for(const p of ch.peers){const pr=p.presence||{};if(p.sameTab||pr.role!=='p')continue;present.push(p.peer);const n=String(pr.name||'Player').slice(0,16);
+   if(st.nm[p.peer]!==n){st.nm[p.peer]=n;chg=true}if(!(p.peer in st.sc)){st.sc[p.peer]=0;chg=true}
+   const b=pr.buzz;if(style==='shout'&&st.ph==='open'&&b&&b.s===st.seq&&b.r===st.r&&!st.locked.includes(p.peer)&&!st.buz){st.buz=p.peer;st.ph='buzzed';st.msg='';chg=true;sfx('buzz')}
+   const k=pr.pick;if(style==='tap'&&st.ph==='open'&&k&&k.s===st.seq&&!(p.peer in picks)&&[0,1,2,3].includes(k.i)){picks[p.peer]={i:k.i,at:Date.now()};chg=true}}
+  if(style==='tap'&&st.ph==='open'&&present.length&&present.every(p=>p in picks)){reveal();return}
+  chg?pub():draw()});
+ function checkWin(){const top=Object.entries(st.sc).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=target){st.ph='over';st.win=top[0];sfx('win')}}
+ function reveal(){clearTimeout(tmo);st.ans=q.a;st.ph='rev';st.res={};
+  if(style==='tap'){const right=Object.entries(picks).filter(([,v])=>v.i===q.ans).sort((a,b)=>a[1].at-b[1].at);right.forEach(([p],n)=>{st.sc[p]=(st.sc[p]||0)+(n?1:2)});Object.keys(picks).forEach(p=>st.res[p]=picks[p].i===q.ans);st.msg=right.length?`${nm(right[0][0])} was fastest. ${right.length} got it right.`:'Nobody got that one.'}
+  else if(!st.msg)st.msg='Nobody got that one.';checkWin();pub()}
+ ACT.next=()=>{q=pick();st.seq++;st.r=0;st.q={c:q.c,q:q.q,o:style==='tap'?q.o:null};st.ans=null;st.buz=null;st.locked=[];st.res={};st.msg='';picks={};st.ph='open';if(style==='tap'){st.dur=20;clearTimeout(tmo);tmo=later(reveal,20000)}pub()};
+ ACT.right=()=>{if(!st.buz)return;st.sc[st.buz]=(st.sc[st.buz]||0)+1;st.msg=`${nm(st.buz)} got it!`;st.res={[st.buz]:true};sfx('ok');reveal()};
+ ACT.wrong=()=>{if(!st.buz)return;sfx('no');st.locked.push(st.buz);st.msg=`${nm(st.buz)} was wrong. Buzzers open again.`;st.buz=null;st.r++;st.ph='open';pub()};
+ ACT.skip=()=>{if(style==='shout')st.msg='';reveal()};
+ ACT.again=()=>{Object.keys(st.sc).forEach(p=>st.sc[p]=0);st.ph='lobby';st.win=null;st.msg='';pub()};
+ function board(){const ids=Object.keys(st.sc).sort((a,b)=>st.sc[b]-st.sc[a]);return ids.length?`<ol class="board">${ids.map(p=>`<li class="${present.includes(p)?'':'gone'} ${p===st.buz?'cur':''}"><span>${esc(nm(p))}${st.res[p]===true?' <span class="okc">✓</span>':st.res[p]===false?' <span class="noc">✗</span>':''}</span><b>${st.sc[p]}</b></li>`).join('')}</ol>`:'<p class="note">No players yet.</p>'}
+ function draw(){let mid='';
+  if(st.ph==='lobby')mid=`<div class="card2" style="text-align:center"><p class="k">Room code</p><div class="code">${code}</div><p>Players open the app, tap <b>Live Room</b>, then <b>Join</b> with this code. ${style==='shout'?'First to buzz shouts the answer; you mark it right or wrong.':'Everyone taps their answer; the fastest right answer scores double.'} First to ${target} wins.</p><button class="btn big" data-a="next" ${present.length?'':'disabled'}>Start the game</button></div>`;
+  else if(st.ph==='over')mid=`<div class="res"><p class="k">Winner</p><div class="bignum">${esc(nm(st.win))}</div><div class="btns"><button class="btn big" data-a="again">Play again</button></div></div>`;
+  else{const card=qCard(q,{opts:style==='tap',rev:st.ph==='rev',lock:true,showAns:style==='shout'||st.ph==='rev'});
+   let ctl='';if(st.ph==='open')ctl=style==='shout'?`<p class="revl">${esc(st.msg||'Buzzers are open…')}</p><div class="btns"><button class="btn ghost" data-a="skip">Nobody knows: reveal</button></div>`:`<p class="revl"><span class="cd" id="cd">20</span> seconds · ${Object.keys(picks).length} of ${present.length} answered</p><div class="btns"><button class="btn ghost" data-a="skip">Reveal now</button></div>`;
+   if(st.ph==='buzzed')ctl=`<div class="big-msg">${esc(nm(st.buz))} buzzed!</div><p style="text-align:center">They say their answer out loud. Were they right?</p><div class="btns"><button class="btn big" style="background:var(--ok)" data-a="right">Correct</button><button class="btn big" data-a="wrong">Wrong</button></div>`;
+   if(st.ph==='rev')ctl=`<p class="revl">${esc(st.msg)}</p><div class="btns"><button class="btn big" data-a="next">Next question</button></div>`;
+   mid=`<p class="k">Question ${st.seq} · first to ${target} · room ${code}</p>${card}${ctl}`}
+  paint(`${bar('Live Room · Host')}<div class="wrap">${mid}<h2 style="margin-top:18px">Scores</h2>${board()}</div>`)}
+ let t0=0;every(()=>{if(style==='tap'&&st.ph==='open'){if(!t0||t0.seq!==st.seq)t0={seq:st.seq,at:Date.now()};const e=$('#cd');if(e)e.textContent=Math.max(0,20-Math.floor((Date.now()-t0.at)/1000))}},250);
+ pub()}
+async function joinRoom(code,name){start();let R;paint(`${bar('Live Room')}<div class="wrap"><p class="note">Joining room ${esc(code)}…</p></div>`);
+ try{R=await ROOM.join('kia-'+code.toLowerCase())}catch(e){paint(`${bar('Live Room')}<div class="wrap"><p class="note">Couldn't join right now. Check the code and try again.</p></div>`);return}
+ CLEAN.push(()=>R.leave());R.presence({role:'p',name,buzz:null,pick:null}).catch(()=>{});
+ let st=null,me=null,seq=-1,mine=null,buzzed=null,seenAt=0,hostSeen=false;const joined=Date.now();
+ R.onPeers(ch=>{const h=ch.peers.find(p=>(p.presence||{}).role==='h');me=(ch.peers.find(p=>p.sameTab)||{}).peer;const n=h?h.presence.st:null;hostSeen=hostSeen||!!h;
+  if(n&&typeof n==='object'){if(n.seq!==seq){seq=n.seq;mine=null;buzzed=null;seenAt=Date.now()}st=n}else st=null;draw()});
+ const S2=v=>esc(String(v??''));
+ function board(){const ids=Object.keys(st.sc||{}).sort((a,b)=>st.sc[b]-st.sc[a]);return `<ol class="board">${ids.map(p=>`<li class="${p===me?'cur':''}"><span>${S2(st.nm[p]||'Player')}${p===me?' (you)':''}</span><b>${S2(st.sc[p])}</b></li>`).join('')}</ol>`}
+ function draw(){if(!st){paint(`${bar('Live Room')}<div class="wrap"><div class="card2" style="text-align:center"><p class="k">Room</p><div class="code">${esc(code)}</div><p>${hostSeen?'The host has left the room.':Date.now()-joined>7000?'No host in this room yet. Check the code with whoever is hosting.':'Looking for the host…'}</p></div></div>`);return}
+  const nm=p=>S2(st.nm[p]||'Player');let mid='';
+  if(st.ph==='lobby')mid=`<div class="card2" style="text-align:center"><p class="k">You're in, ${S2(name)}</p><div class="code">${esc(code)}</div><p>Waiting for the host to start. ${st.style==='shout'?'Buzz first, then shout your answer out loud.':'Tap your answer. Fastest right answer scores double.'}</p></div>`;
+  else if(st.ph==='over')mid=`<div class="res"><p class="k">Winner</p><div class="bignum">${nm(st.win)}</div><p>${st.win===me?'That\'s you. Certified know-it-all.':'Better luck next round.'}</p></div>`;
+  else if(st.q){const q={c:CATS[st.q.c]?st.q.c:'gen',q:String(st.q.q||''),o:Array.isArray(st.q.o)?st.q.o.map(String):[],s:''};const rev=st.ph==='rev';
+   if(rev&&st.ans!=null)q.ans=q.o.indexOf(String(st.ans));
+   if(st.style==='tap'){mid=qCard(q,{rev,pk:mine,act:'tp',lock:mine!=null&&!rev})+(rev?`<p class="revl">${S2(st.msg)}</p>`:`<p class="revl">${mine!=null?'Locked in. Waiting for the others…':`<span class="cd" id="cd">${st.dur||20}</span> seconds`}</p>`)}
+   else{const locked=(st.locked||[]).includes(me);let ctl;
+    if(st.ph==='open')ctl=locked?'<p class="lock">You\'re locked out of this one.</p>':`<button class="buzzer" data-a="buzz" ${buzzed===st.r?'disabled':''}>${buzzed===st.r?'Buzzed':'Buzz'}</button>${st.msg?`<p class="revl">${S2(st.msg)}</p>`:''}`;
+    else if(st.ph==='buzzed')ctl=st.buz===me?'<div class="big-msg">You buzzed first!</div><p class="revl">Say your answer out loud.</p>':`<div class="big-msg">${nm(st.buz)} buzzed</div>`;
+    else ctl=`<p class="revl">${S2(st.msg)}</p><p class="ansline" style="text-align:center">Answer: <b>${S2(st.ans)}</b></p>`;
+    mid=qCard(q,{opts:false})+ctl}}
+  paint(`${bar('Live Room')}<div class="wrap">${mid}<h2 style="margin-top:18px">Scores</h2>${board()}</div>`)}
+ ACT.buzz=()=>{if(!st||st.ph!=='open'||buzzed===st.r)return;buzzed=st.r;sfx('buzz');R.presence({buzz:{s:st.seq,r:st.r}}).catch(()=>{});const b=$('.buzzer');if(b){b.disabled=true;b.textContent='Buzzed'}};
+ ACT.tp=b=>{if(!st||st.ph!=='open'||mine!=null)return;mine=+b.dataset.i;R.presence({pick:{s:st.seq,i:mine}}).catch(()=>{});draw()};
+ every(()=>{if(st&&st.style==='tap'&&st.ph==='open'&&mine==null){const e=$('#cd');if(e)e.textContent=Math.max(0,(st.dur||20)-Math.floor((Date.now()-seenAt)/1000))}if(!st&&!hostSeen&&Date.now()-joined<9000)draw()},500);
+ draw()}
+
+/* ---------- TAG ---------- */
+async function getDb(){return DB||await Promise.race([P.db||Promise.resolve(null),sleep(5000).then(()=>null)])}
+const TS={
+ async get(c){if(DB){const s=await DB.doc('tags/'+c).get();return s.exists?JSON.parse(JSON.stringify(s.data())):null}return LS.get('tag.'+c,null)},
+ async put(c,d){d.at=Date.now();if(DB)return DB.doc('tags/'+c).set(d);LS.set('tag.'+c,d)},
+ sub(c,fn,err){if(DB)return DB.doc('tags/'+c).onSnapshot(s=>fn(s.exists?JSON.parse(JSON.stringify(s.data())):null),err);fn(LS.get('tag.'+c,null));return()=>{}}};
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+async function tagHome(){start();paint(`${bar('Tag')}<div class="wrap"><p class="note">Loading your games…</p></div>`);await getDb();
+ const mine=LS.get('tags',[]);const games=await Promise.all(mine.map(m=>TS.get(m.code).catch(()=>null)));
+ paint(`${bar('Tag')}<div class="wrap"><div class="card2"><h3>A game that runs over days</h3><p>On your turn you get one question, then it tags the next player. Answer whenever you have a minute. First to the target wins.</p>${DB?'<p class="note">Friends join with your game code and take their turns.</p>':'<p class="note">For now Tag keeps games on this phone, so pass it around when it is someone else\'s turn. Playing across phones is coming with Live Room.</p>'}</div>
+  <h2>Your games</h2>${games.some(Boolean)?`<ol class="board">${mine.map((m,i)=>{const g=games[i];if(!g||!Array.isArray(g.players))return '';const turn=g.win==null&&g.turn===m.me;return `<li class="${turn?'cur':''}"><span>${esc(g.code)} · ${g.players.map(esc).join(', ')}<br><small class="note">${g.win!=null?esc(g.players[g.win])+' won':turn?'Your turn':esc(g.players[g.turn])+"'s turn"} · ${ago(g.at)}</small></span><button class="btn" data-a="open" data-c="${esc(g.code)}">${turn?'Play':'Open'}</button></li>`}).join('')}</ol>`:'<p class="note">No games yet.</p>'}
+  <div class="card2"><h3>Start a new game</h3><div class="plist" id="tpl">${[S.name||'Me','Friend'].map((n,i)=>`<div><input data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1}"></div>`).join('')}</div><button class="btn ghost" data-a="tadd">Add a player</button><p class="k" style="margin-top:12px">First to</p>${segH('ft',[5,10,15,20],10)}<p class="note">The first name is you. Uses your current categories.</p><div class="btns" style="justify-content:start"><button class="btn" data-a="new">Create game</button></div></div>
+  <div class="card2"><h3>Join with a code</h3><input id="tc" maxlength="5" placeholder="5-letter code" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"><div class="btns" style="justify-content:start"><button class="btn" data-a="tjoin">Find game</button></div></div></div>`);
+ ACT.tadd=()=>{const l=$('#tpl');if(l.children.length>=6)return toast('Up to 6 players');const d=document.createElement('div');d.innerHTML=`<input data-i="${l.children.length}" maxlength="16" value="Friend ${l.children.length}" aria-label="Player">`;l.append(d)};
+ ACT.new=async b=>{if(need())return;const pl=[...document.querySelectorAll('#tpl input')].map((x,i)=>x.value.trim()||`Player ${i+1}`);b.disabled=true;const code=mkcode(5);
+  const g={code,players:pl,scores:pl.map(()=>0),turn:0,target:+segv('ft'),cats:S.cats,pend:null,log:[],win:null,made:Date.now()};
+  try{await TS.put(code,g)}catch(e){b.disabled=false;return toast("Couldn't save the game. You may need edit access to this app.")}
+  S.name=pl[0];LS.set('name',pl[0]);LS.set('tags',[{code,me:0},...LS.get('tags',[]).filter(m=>m.code!==code)].slice(0,20));tagGame(code)};
+ ACT.tjoin=async()=>{const c=$('#tc').value.trim().toUpperCase();if(c.length!==5)return toast('Codes are 5 characters');const g=await TS.get(c).catch(()=>null);if(!g||!Array.isArray(g.players))return toast('No game with that code');tagWho(g)};
+ ACT.open=b=>tagGame(b.dataset.c)}
+function tagWho(g){start();paint(`${bar('Tag')}<div class="wrap"><div class="card2"><h3>Which player are you?</h3><p class="note">Game ${esc(g.code)}</p><div class="btns" style="justify-content:start">${g.players.map((n,i)=>`<button class="btn ghost" data-a="me" data-i="${i}">${esc(n)}</button>`).join('')}</div></div></div>`);
+ ACT.me=b=>{LS.set('tags',[{code:g.code,me:+b.dataset.i},...LS.get('tags',[]).filter(m=>m.code!==g.code)].slice(0,20));tagGame(g.code)}}
+async function tagGame(code){start();await getDb();const me=(LS.get('tags',[]).find(m=>m.code===code)||{}).me??0;let g=null,busy=false,stop=()=>{},loaded=false;
+ const to=later(()=>{if(!loaded)paint(`${bar('Tag · '+code)}<div class="wrap"><p class="note">Can't reach the game yet. Check your connection.</p></div>`)},10000);
+ const unsub=TS.sub(code,d=>{loaded=true;clearTimeout(to);g=d;if(!busy)draw()},()=>{loaded=true;paint(`${bar('Tag · '+code)}<div class="wrap"><p class="note">Lost the connection to this game. Go back and open it again.</p></div>`)});CLEAN.push(unsub);
+ function draw(){if(!g||!Array.isArray(g.players)){paint(`${bar('Tag · '+code)}<div class="wrap"><p class="note">${loaded?'This game no longer exists.':'Loading…'}</p></div>`);return}
+  const n=g.players.length,my=g.win==null&&g.turn===me;let act;
+  if(g.win!=null)act=`<div class="res"><p class="k">Winner</p><div class="bignum">${esc(g.players[g.win])}</div></div>`;
+  else if(my)act=`<div class="handoff"><p class="k">You're it</p><div class="bigname">Your turn</div><button class="btn big" data-a="take">${g.pend&&g.pend.by===me?'Back to my question':'Take my question'}</button><p class="note">One question, 30 seconds, no rerolls.</p></div>`;
+  else act=`<div class="handoff"><p class="k">Waiting for</p><div class="bigname">${esc(g.players[g.turn])}</div><button class="btn ghost" data-a="nudge">Copy a nudge message</button></div>`;
+  paint(`${bar('Tag · '+code)}<div class="wrap">${act}<p class="k">First to ${esc(g.target)} · you are ${esc(g.players[me])}</p><ol class="board">${g.players.map((p,i)=>`<li class="${i===g.turn&&g.win==null?'cur':''}"><span>${esc(p)}${i===me?' (you)':''}</span><b>${esc(g.scores[i])}</b></li>`).join('')}</ol>
+   <h2 style="margin-top:18px">Recent turns</h2>${(g.log||[]).length?`<ul class="log">${g.log.map(l=>`<li><span>${esc(g.players[l.p])} <span class="${l.ok?'okc':'noc'}">${l.ok?'✓':'✗'}</span> ${esc(l.q)}</span><small>${ago(l.at)}</small></li>`).join('')}</ul>`:'<p class="note">No turns yet.</p>'}
+   <div class="btns"><button class="btn ghost" data-a="who">Not ${esc(g.players[me])}? Switch player</button><button class="btn ghost" data-a="share">Copy game code</button></div></div>`)}
+ ACT.who=()=>g&&tagWho(g);
+ const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>toast(t));
+ ACT.share=()=>copy(`Play Tag with me in Know-It-All! Open the app, tap Tag, then join with code ${code}.`);
+ ACT.nudge=()=>g&&copy(`${g.players[g.turn]}, it's your turn in Know-It-All Tag (game ${code}). Open the app and tap Tag.`);
+ ACT.take=async b=>{if(!g||g.turn!==me||g.win!=null)return;b.disabled=true;busy=true;let q;
+  if(g.pend&&g.pend.by===me&&g.pend.q)q=g.pend.q;else{const p=pick({cats:Array.isArray(g.cats)&&g.cats.length?g.cats:S.cats});q={c:p.c,q:p.q,o:p.o,ans:p.ans,a:p.a,x:p.x||'',s:p.s,d:p.d};g.pend={by:me,q};
+   try{await TS.put(code,g)}catch(e){busy=false;b.disabled=false;return toast("Couldn't save your turn. You may need edit access to this app.")}}
+  let lock=false;const show=(rev,pk)=>paint(`${bar('Tag · '+code)}<div class="wrap"><p class="k">${esc(g.players[me])}'s question</p>${qCard(q,{rev,pk,timer:!rev})}</div>`);show();
+  stop=qTimer(30,()=>ans(-1));ACT.pick=x=>ans(+x.dataset.i);
+  async function ans(i){if(lock)return;lock=true;stop();const ok=i===q.ans;sfx(ok?'ok':'no');show(true,i);
+   const d=JSON.parse(JSON.stringify(g));d.scores[me]+=ok?1:0;d.log=[{p:me,ok,q:String(q.q).slice(0,90),at:Date.now()},...(d.log||[])].slice(0,20);d.pend=null;d.turn=(me+1)%d.players.length;if(d.scores[me]>=d.target)d.win=me;
+   try{await TS.put(code,d);g=d}catch(e){toast("Couldn't save your answer. Check your connection.")}
+   later(()=>{busy=false;draw()},q.x?3200:2000)}};
+ draw()}
+
+/* ---------- home ---------- */
+function renderHome(){
+ const cnt={};ALL.forEach(q=>cnt[q.c]=(cnt[q.c]||0)+1);
+ $('#stat').textContent=ALL.length?`${fmt(ALL.length)} questions · 8 categories${PACKS.length?` · ${PACKS.length} Claude pack${PACKS.length>1?'s':''}`:''}`:BANK.err?'The question bank did not load. Claude packs still work.':'Loading the question bank…';
+ $('#cats').innerHTML=ORDER.map(k=>`<button class="cat ${S.cats.includes(k)?'on':''}" data-cat="${k}" style="--c:${CATS[k].c}" aria-pressed="${S.cats.includes(k)}"><i></i>${CATS[k].n}<small>${cnt[k]?fmt(cnt[k]):''}</small></button>`).join('');
+ document.querySelectorAll('.seg[data-k="src"] button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.src));
+ const g=$('#gcat');if(!g.options.length){g.innerHTML=ORDER.map(k=>`<option value="${k}">${CATS[k].n}</option>`).join('');g.value='gen'}
+ $('#gbtn').disabled=!SAMPLE;if(!SAMPLE&&!$('#gnote').dataset.busy)$('#gnote').textContent='Fresh packs work when the app is opened from its claude.ai link.';else if(!$('#gnote').dataset.busy)$('#gnote').textContent='';
+ $('#packs').innerHTML=PACKS.map(p=>`<li style="--c:${(CATS[p.c]||CATS.gen).c}"><i></i><span>${esc(p.t)}</span><small>${p.qs.length} questions</small><button data-a="delpack" data-id="${esc(p.id)}" aria-label="Delete pack">Delete</button></li>`).join('');
+ const B=S.best,r=(l,v)=>`<div><small>${l}</small><b>${v}</b></div>`;
+ $('#recs').innerHTML=r('Climb',B.climb!=null?fmt(B.climb):'—')+r('Blitz',B.blitz??'—')+r('Chain',B.chain!=null?fmt(B.chain):'—')+r('Wheel',B.wheel!=null?B.wheel+' turns':'—')}
+const MODES={climb:()=>{if(!need())climbSetup()},blitz,wheel,chain,faceoff:faceSetup,pass:passSetup,live:liveMenu,tag:tagHome};
+const G={home:goHome,
+ mute:b=>{S.mute=!S.mute;LS.set('mute',S.mute);b.textContent=S.mute?'Sound off':'Sound on'},
+ seg:b=>{const s=b.parentElement;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(s.dataset.k==='src'){S.src=b.dataset.v;LS.set('src',S.src);renderHome()}ACT.segChange&&ACT.segChange(s.dataset.k)},
+ delpack:b=>{PACKS=PACKS.filter(p=>p.id!==b.dataset.id);LS.set('packs',PACKS);rebuild();renderHome();toast('Pack deleted')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-go],[data-cat]');if(!b||b.disabled)return;
+ if(b.dataset.go)return MODES[b.dataset.go]();
+ if(b.dataset.cat){const k=b.dataset.cat;if(S.cats.includes(k)){if(S.cats.length===1)return toast('Keep at least one category');S.cats=S.cats.filter(x=>x!==k)}else S.cats=[...S.cats,k];LS.set('cats',S.cats);return renderHome()}
+ const f=ACT[b.dataset.a]||G[b.dataset.a];if(f)f(b,e)});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;ACT.key&&ACT.key(e)});
+$('#genf').addEventListener('submit',async e=>{e.preventDefault();if(!SAMPLE)return;const topic=$('#gtopic').value.trim(),cat=$('#gcat').value,n=+$('#gn').value,note=$('#gnote'),btn=$('#gbtn');
+ const what=topic||CATS[cat].n;btn.disabled=true;note.dataset.busy=1;note.textContent=`Claude is writing ${n} questions on ${what}…`;
+ try{const qs=await genQs(`Write ${n} multiple-choice general-knowledge quiz questions about: ${what}. About a third easy, a third medium and a third hard. ${QSPEC}`);if(qs.length<3)throw new Error('few');
+  PACKS.push({id:mkcode(6),t:what,c:cat,at:Date.now(),qs:qs.map(x=>[x.q,x.a,x.w,x.d,x.x])});LS.set('packs',PACKS);rebuild();if(!S.cats.includes(cat)){S.cats.push(cat);LS.set('cats',S.cats)}
+  note.textContent=`Added ${qs.length} questions on ${what}. They now turn up in every mode.`;$('#gtopic').value=''}
+ catch(err){note.textContent=err&&err.code==='rate_limited'?'Claude needs a short breather. Try again in a minute.':'That pack did not come through. Try again, or try a different topic.'}
+ delete note.dataset.busy;btn.disabled=!SAMPLE;renderHome()});
+
+/* ---------- boot ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+rebuild();renderHome();
+fetch('questions.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(raw=>{BANK=raw.map((x,i)=>({id:'b'+i,c:x[0],q:x[1],a:x[2],w:x[3],d:x[4],s:x[5]}));rebuild();renderHome()}).catch(()=>{BANK.err=1;renderHome()});
+const CL=window.claude;
+if(CL&&CL.use){
+ CL.use('sample').then(s=>{SAMPLE=s;renderHome()}).catch(()=>{});
+ P.room=CL.use('room').then(r=>(ROOM=r)).catch(()=>null);
+ P.db=CL.use('db').then(d=>(DB=d)).catch(()=>null)}
+}
+</script>
+</body>
+</html>
