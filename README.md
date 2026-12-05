@@ -24,9 +24,20 @@ On a phone, open the link and choose **Add to Home Screen** (iPhone: Share → A
 | **Tag** | One question per turn, then it passes to the next player. Games are kept on the phone. |
 | **Live Room** | Coming soon: online rooms where everyone plays on their own phone. |
 
+## Difficulty that adapts
+
+Every answer is tracked on the phone. Each question has a difficulty rating and each player has a skill rating, like chess ratings:
+
+- Get a question right and your rating goes up. Miss one and the question is rated harder for next time.
+- Solo modes serve questions you should get right about 70–80% of the time. The Climb starts easy (about 90%) and ends hard (about 45%).
+- Pass & Play, Face-Off and Tag track a rating for each player name, so a quiz buff and a casual player each get questions that suit them.
+- The home screen shows your level (Rookie, Contender, Sharp, Brainbox, Know-It-All), your accuracy by category and your toughest questions.
+
+The bank starts with a rough difficulty estimate based on how familiar the words and names in each question and answer are. Ratings improve the more people play.
+
 ## Questions
 
-- About 4,400 questions from [OpenTriviaQA](https://github.com/uberspot/OpenTriviaQA), filtered and mapped to the game's categories. Some lean American and a few are dated.
+- About 4,400 questions from [OpenTriviaQA](https://github.com/uberspot/OpenTriviaQA). The most familiar questions in each category were kept, imperial units were converted to metric (and questions that couldn't be converted cleanly were dropped). Some still lean American.
 - 54 South Africa questions written for this game (`tools/originals.py`).
 
 Eight categories: Geography, Entertainment, History, Arts & Literature, Science & Nature, Sport & Leisure, General Knowledge and South Africa. Switch them on or off from the home screen.
@@ -38,13 +49,13 @@ python3 tools/parse.py ../OpenTriviaQA/categories   # writes otqa_raw.json
 python3 tools/build.py                               # writes questions.json
 ```
 
-(The scripts use absolute paths from the original build; edit the paths at the top if you run them elsewhere.)
+Run both from the repo root. `build.py` needs `pip install wordfreq`; it uses `tools/metric.py` for the unit conversion.
 
 ## Project layout
 
 ```
 index.html            the whole game (HTML, CSS and JavaScript in one file)
-questions.json        question bank: [category, question, answer, [wrong×3], difficulty, source]
+questions.json        question bank: [category, question, answer, [wrong×3], tier 1-3, source, starting rating]
 sw.js                 offline cache
 manifest.webmanifest  install-as-app settings
 icon*.png, icon.svg   app icons

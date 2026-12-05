@@ -14,5 +14,5 @@ for cat in sorted(os.listdir(root)):
             elif not opts and ans is None: q+=' '+l
         if ans and len(opts)>=2: qs.append(dict(q=q,a=ans,o=opts))
     out[cat]=qs
-json.dump(out,open('/home/claude/build/otqa_raw.json','w'))
+json.dump(out,open('otqa_raw.json','w'))
 for c,v in out.items(): print(c,len(v))

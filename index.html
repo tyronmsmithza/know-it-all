@@ -129,6 +129,16 @@ select{width:auto}
 .packs button{border:0;background:none;color:var(--mute);min-height:40px;padding:0 8px}
 .recs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 @media(max-width:480px){.recs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lvl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--stage);color:#fff;border-radius:18px;padding:16px;margin:0 0 10px}
+.lvl b{font:400 clamp(24px,7vw,32px)/1 Bungee,Impact,sans-serif;color:var(--gold)}
+.lvl small{display:block;color:#f6dce6}
+.meter{height:10px;border-radius:9px;background:#ffffff26;overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;background:var(--gold)}
+.cbar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.cbar .tr{position:relative;height:12px;border-radius:7px;background:var(--line)}
+.cbar .tr i{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--c)}
+.cbar .tr u{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--ink)}
+.cbar b{text-align:right}
+.tough{list-style:none;padding:0;margin:6px 0;font-size:14px}.tough li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.tough li span{flex:1}.tough b{white-space:nowrap}
 .recs div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .recs small{display:block;color:var(--mute);font-size:13px}
 .recs b{font:400 20px/1.2 Bungee,Impact,sans-serif;white-space:nowrap}
@@ -156,11 +166,17 @@ footer a{color:inherit}
   <ul class="packs" id="packs"></ul>
  </section>
  <section class="band">
-  <h2>Your records</h2>
+  <h2>How you're doing</h2>
+  <p>The game watches every answer. Questions people miss get rated harder, and each player is served questions they should get right about seven times in ten.</p>
+  <div class="lvl" id="lvl"></div>
   <div class="recs" id="recs"></div>
+  <div id="cstats"></div>
+  <div id="tough"></div>
+  <p class="note" id="glob"></p>
+  <button class="btn ghost" data-a="reset" style="margin-top:10px">Reset my progress</button>
  </section>
  <footer>
-  Questions come from: the <a href="https://github.com/uberspot/OpenTriviaQA">OpenTriviaQA</a> bank (CC BY-SA 4.0, some questions lean American and a few are dated), a South Africa set written for this game, and Claude packs if you have any. Records are kept on this device. <a href="https://github.com/tyronmsmithza/know-it-all">Source on GitHub</a>.
+  Questions come from: the <a href="https://github.com/uberspot/OpenTriviaQA">OpenTriviaQA</a> bank (CC BY-SA 4.0, some questions lean American and a few are dated), a South Africa set written for this game, and Claude packs if you have any. Your level, stats and records are kept on this device. <a href="https://github.com/tyronmsmithza/know-it-all">Source on GitHub</a>.
  </footer>
 </main>
 
@@ -266,6 +282,7 @@ const CATS={geo:{n:'Geography',c:'#2f7de1'},ent:{n:'Entertainment',c:'#e8438f'},
 const ORDER=Object.keys(CATS), WHEEL=['geo','ent','his','art','sci','spo'];
 const S={cats:LS.get('cats',ORDER).filter(k=>CATS[k]),src:LS.get('src','all'),mute:LS.get('mute',false),best:LS.get('best',{}),name:LS.get('name','')};
 if(!S.cats.length)S.cats=[...ORDER];
+const SK=LS.get('skill',{R:950,n:0,P:{}}),ST=LS.get('stats',{q:{},c:{},n:0,ok:0});let QD=LS.get('qd',{}),GLOB={q:{},c:{},n:0,ok:0,players:0},UID=null,USER=null,saveT,syncT,syncing=false;
 let BANK=[],ALL=[],PACKS=LS.get('packs',[]),SEEN=new Set(LS.get('seen',[])),SAMPLE=null,ROOM=null,DB=null,ACT={},T=[],CLEAN=[];
 const fmt=n=>Number(n).toLocaleString('en-ZA');
 const rnd=n=>Math.floor(Math.random()*n);
@@ -281,16 +298,38 @@ let AC;
 function sfx(k){if(S.mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const P={ok:[660,990,'triangle'],no:[190,110,'sawtooth'],buzz:[330,330,'square'],win:[523,1046,'triangle'],bank:[880,1320,'sine']}[k];const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=P[2];o.frequency.setValueAtTime(P[0],t);o.frequency.linearRampToValueAtTime(P[1],t+.18);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.42)}catch(e){}}
 
 /* ---------- questions ---------- */
-const packQs=()=>PACKS.flatMap(p=>p.qs.map((x,k)=>({id:'p'+p.id+'-'+k,c:p.c,q:x[0],a:x[1],w:x[2],d:x[3]||2,x:x[4]||'',s:'c'})));
+const packQs=()=>PACKS.flatMap(p=>p.qs.map((x,k)=>({id:'p'+p.id+'-'+k,c:p.c,q:x[0],a:x[1],w:x[2],d:x[3]||2,r:[0,850,1000,1150][x[3]||2],x:x[4]||'',s:'c'})));
 function rebuild(){ALL=BANK.concat(packQs())}
 const pool=(cats,d)=>ALL.filter(q=>cats.includes(q.c)&&(S.src==='all'||(S.src==='packs')===(q.s==='c'))&&(!d||q.d===d));
 let seenT;
-function pick({cats=S.cats,d=0}={}){
+/* adaptive difficulty: every question and player has a rating; we serve questions the player should get right about tp of the time */
+const pOK=(R,D)=>.25+.75/(1+Math.pow(10,(D-R)/300));
+function qRating(q){let D=(q.r||[0,850,1000,1150][q.d]||1000)+(QD[q.id]||0);const g=GLOB.q[q.id];
+ if(g&&g[1]){const pr=(g[0]+1)/(g[1]+2),L=Math.min(.97,Math.max(.03,(pr-.25)/.75)),Dg=1000+300*Math.log10(1/L-1),w=g[1]/(g[1]+6);D=D*(1-w)+Dg*w}return D}
+const rating=who=>who?(SK.P[who]??SK.R):SK.R;
+function pick({cats=S.cats,d=0,R=SK.R,tp=.72}={}){
  let p=pool(cats,d);if(!p.length&&d)p=pool(cats,0);if(!p.length)p=ALL.filter(q=>cats.includes(q.c));if(!p.length)p=ALL;if(!p.length)return null;
  let f=p.filter(q=>!SEEN.has(q.id));if(!f.length){p.forEach(q=>SEEN.delete(q.id));f=p}
- const q=f[rnd(f.length)];SEEN.add(q.id);clearTimeout(seenT);seenT=setTimeout(()=>LS.set('seen',[...SEEN].slice(-4000)),800);return deal(q)}
+ let tot=0;const wt=f.map(q=>{const x=(pOK(R,qRating(q))-tp)/.09;const v=Math.exp(-x*x)+1e-4;tot+=v;return v});
+ let rr=Math.random()*tot,k=0;while((rr-=wt[k])>0&&k<f.length-1)k++;
+ const q=f[k];SEEN.add(q.id);clearTimeout(seenT);seenT=setTimeout(()=>LS.set('seen',[...SEEN].slice(-4000)),800);return deal(q)}
 function deal(q){const o=shuf([q.a,...q.w.slice(0,3)]);return{...q,o,ans:o.indexOf(q.a)}}
-const QSPEC='Return ONLY a JSON array, no other text. Each item: {"q": the question (under 120 characters), "a": the correct answer (under 40 characters), "w": [three believable wrong answers of the same kind, all different from the answer], "d": difficulty 1 easy, 2 medium or 3 hard, "x": one short sentence with an interesting fact that explains the answer}. Every fact must be accurate and stable over time: avoid anything "current", records that may since have changed, or events after 2024. No two questions alike.';
+function record(q,ok,who){if(!q||!q.id||String(q.id).startsWith('ai'))return;ok=ok?1:0;const D=qRating(q),Rw=rating(who),p=pOK(Rw,D);
+ const s=ST.q[q.id]||[0,0];s[ok?0:1]++;ST.q[q.id]=s;const c=ST.c[q.c]||[0,0];c[ok?0:1]++;ST.c[q.c]=c;ST.n++;ST.ok+=ok;
+ QD[q.id]=Math.round(((QD[q.id]||0)+20*(p-ok))*10)/10;
+ if(who)SK.P[who]=Math.round(Rw+32*(ok-p));else{SK.R=Math.round(Rw+(SK.n<30?40:24)*(ok-p));SK.n++}
+ clearTimeout(saveT);saveT=setTimeout(()=>{LS.set('stats',ST);LS.set('skill',SK);LS.set('qd',QD)},500);
+ if(UID){clearTimeout(syncT);syncT=setTimeout(syncNow,6000)}}
+async function syncNow(){if(!DB||!UID||syncing)return;syncing=true;try{await DB.doc('stats/'+UID).set({q:ST.q,c:ST.c,n:ST.n,ok:ST.ok,R:SK.R,at:Date.now()})}catch(e){UID=null}syncing=false}
+const cnt2=v=>Array.isArray(v)&&v.length===2&&v.every(x=>Number.isFinite(x)&&x>=0&&x<1e6);
+async function syncInit(){const db=await getDb();if(!db||!USER)return;let id=null;try{id=await USER.id()}catch(e){}if(!id)return;
+ try{const snap=await db.collection('stats').get();const G={q:{},c:{},n:0,ok:0,players:0};
+  for(const d of snap.docs){const x=d.data()||{};if(d.id===id){if(x.q&&typeof x.q==='object')for(const[k,v]of Object.entries(x.q))if(cnt2(v)&&!ST.q[k]){ST.q[k]=[...v]}continue}
+   G.players++;if(Number.isFinite(x.n))G.n+=x.n;if(Number.isFinite(x.ok))G.ok+=x.ok;
+   if(x.q&&typeof x.q==='object')for(const[k,v]of Object.entries(x.q))if(cnt2(v)){const t=G.q[k]||[0,0];t[0]+=v[0];t[1]+=v[0]+v[1];G.q[k]=t}
+   if(x.c&&typeof x.c==='object')for(const[k,v]of Object.entries(x.c))if(CATS[k]&&cnt2(v)){const t=G.c[k]||[0,0];t[0]+=v[0];t[1]+=v[1];G.c[k]=t}}
+  GLOB=G;UID=id;renderHome()}catch(e){}}
+const QSPEC='Return ONLY a JSON array, no other text. Each item: {"q": the question (under 120 characters), "a": the correct answer (under 40 characters), "w": [three believable wrong answers of the same kind, all different from the answer], "d": difficulty 1 easy, 2 medium or 3 hard, "x": one short sentence with an interesting fact that explains the answer}. Use metric units only (metres, kilometres, kilograms, litres, degrees Celsius) and British spelling. Every fact must be accurate and stable over time: avoid anything "current", records that may since have changed, or events after 2024. No two questions alike.';
 async function genQs(prompt){
  const v=await SAMPLE.json(prompt,{modelTier:'default'});
  const arr=Array.isArray(v)?v:(v&&Array.isArray(v.questions)?v.questions:[]);
@@ -327,7 +366,7 @@ function climbSetup(){start();paint(`${bar('The Climb')}<div class="wrap"><div c
   catch(e){b.disabled=false;$('#aint').textContent='Claude could not write the ladder just now. Start the climb with the question bank instead.'}}}
 function climb(qs=null){
  start();let i=0,q,hide=[],note='',lock=false,life={ff:1,crowd:1,swap:1,phone:SAMPLE?1:0};
- const getQ=()=>qs?qs[i]:pick({d:i<5?1:i<10?2:3});
+ const tp=()=>.92-.47*i/14,getQ=()=>qs?qs[i]:pick({tp:tp()});
  const safe=()=>{let s=0;SAFE.forEach(k=>{if(i>k)s=LAD[k]});return s};
  const won=()=>i?LAD[i-1]:0;
  q=getQ();
@@ -337,7 +376,7 @@ function climb(qs=null){
   ${qCard(q,{rev,pk,hide})}<div class="btns"><button class="btn ghost" data-a="walk" ${rev?'disabled':''}>Walk away with ${fmt(won())}</button></div></div>`)}
  ACT.ll=b=>{const k=b.dataset.k;if(!life[k]||lock)return;life[k]=0;
   if(k==='ff'){hide=shuf([0,1,2,3].filter(x=>x!==q.ans)).slice(0,2)}
-  if(k==='swap'){const n=pick({d:q.d||2});if(n)q=n;hide=[];note=''}
+  if(k==='swap'){const n=pick({tp:tp()});if(n)q=n;hide=[];note=''}
   if(k==='crowd'){const live=[0,1,2,3].filter(x=>!hide.includes(x));const base=[0,.7,.55,.42][q.d||2]+Math.random()*.2;let rest=live.filter(x=>x!==q.ans).map(()=>Math.random()+.2);const sum=rest.reduce((a,b)=>a+b,0);const pc={};pc[q.ans]=base;live.filter(x=>x!==q.ans).forEach((x,n)=>pc[x]=(1-base)*rest[n]/sum);
    note=`<div class="poll">${[0,1,2,3].filter(x=>!hide.includes(x)).map(x=>{const v=Math.round(pc[x]*100);return `<div><b>${'ABCD'[x]}</b><span style="width:${v}%"></span><small>${v}%</small></div>`}).join('')}</div>`}
   if(k==='phone'){const asked=q;note='<p class="say">Ringing Claude…</p>';
@@ -345,16 +384,16 @@ function climb(qs=null){
     .then(r=>{if(q!==asked||lock)return;note=`<div class="say"><b>Claude:</b> ${esc(r.text)}</div>`;draw()}).catch(()=>{if(q!==asked||lock)return;note='<p class="say">No answer. Claude didn\'t pick up.</p>';draw()})}
   draw()};
  ACT.walk=()=>result({title:'The Climb',big:fmt(won()),unit:'points banked: you walked away',lines:[`You stopped at question ${i+1}.`],again:climbSetup,key:'climb',val:won()});
- ACT.pick=b=>{if(lock)return;lock=true;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');draw(true,pk);
+ ACT.pick=b=>{if(lock)return;lock=true;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');record(q,ok);draw(true,pk);
   later(()=>{if(ok){i++;if(i===15)return result({title:'The Climb',big:'1,000,000',unit:'points. All fifteen right. Genuine know-it-all.',again:climbSetup,key:'climb',val:1e6});q=getQ();hide=[];note='';lock=false;draw()}
    else{const s=safe();result({title:'The Climb',big:fmt(s),unit:'points',lines:[`Question ${i+1} got you. The answer was <b>${esc(q.a)}</b>.`],again:climbSetup,key:'climb',val:s})}},q.x?2600:1500)};
  draw()}
 
 /* ---------- BLITZ ---------- */
-function blitz(){if(need())return;start();let sc=0,st=0,n=0,right=0,q=pick(),lock=false;const end=Date.now()+60000;
+function blitz(){if(need())return;start();let sc=0,st=0,n=0,right=0,q=pick({tp:.8}),lock=false;const end=Date.now()+60000;
  function draw(rev,pk){paint(`${bar('Blitz')}<div class="wrap"><div class="row"><div><p class="k">Time</p><div class="big" id="tm">${Math.max(0,Math.ceil((end-Date.now())/1000))}</div></div><div class="right"><p class="k">${st>=5?'Double points!':`Streak ${st}`}</p><div class="big">${sc}</div></div></div>${qCard(q,{rev,pk})}</div>`)}
  every(()=>{const l=Math.max(0,Math.ceil((end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=l;if(l<=0)result({title:'Blitz',big:sc,unit:'points in 60 seconds',lines:[`${right} right out of ${n}.`],again:blitz,key:'blitz',val:sc})},200);
- ACT.pick=b=>{if(lock)return;lock=true;n++;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');if(ok){right++;st++;sc+=st>5?2:1}else st=0;draw(true,pk);later(()=>{q=pick();lock=false;draw()},ok?450:1100)};
+ ACT.pick=b=>{if(lock)return;lock=true;n++;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');record(q,ok);if(ok){right++;st++;sc+=st>5?2:1}else st=0;draw(true,pk);later(()=>{q=pick({tp:.8});lock=false;draw()},ok?450:1100)};
  draw()}
 
 /* ---------- FULL WHEEL ---------- */
@@ -367,7 +406,7 @@ function wheel(){if(need())return;start();let have=new Set(),lives=3,turns=0,rot
   requestAnimationFrame(()=>requestAnimationFrame(()=>{const r=$('#rot');if(r)r.style.transform=`rotate(${rot}deg)`}));
   later(()=>{shown=rot;turns++;q=pick({cats:[cat]});ph='q';lock=false;draw();stop=qTimer(20,()=>answer(-1))},2800)};
  ACT.pick=b=>answer(+b.dataset.i);
- function answer(pk){if(lock)return;lock=true;stop();const ok=pk===q.ans;sfx(ok?'ok':'no');draw(true,pk);
+ function answer(pk){if(lock)return;lock=true;stop();const ok=pk===q.ans;sfx(ok?'ok':'no');record(q,ok);draw(true,pk);
   if(ok){msg=have.has(cat)?`Right! You already had ${CATS[cat].n}. Spin again.`:`Right! ${CATS[cat].n} wedge won.`;have.add(cat)}else{lives--;msg=pk<0?`Time's up. The answer was ${q.a}.`:`Wrong. It was ${q.a}.`}
   later(()=>{if(have.size===6)return result({title:'Full Wheel',big:turns,unit:'turns to fill the wheel',lines:[`With ${lives} ${lives===1?'life':'lives'} to spare.`],again:wheel,key:'wheel',val:turns,low:true});
    if(!lives)return result({title:'Full Wheel',big:`${have.size}/6`,unit:'wedges before the lives ran out',again:wheel});ph='spin';draw()},q.x?2600:1600)}
@@ -381,7 +420,7 @@ function chain(){if(need())return;start();let lvl=0,bank=0,q=pick(),lock=false;c
   <div class="chainbox"><div><div class="links">${CH.map((v,k)=>`<span class="${k<lvl?'got':''} ${k===lvl?'nxt':''}">${v}</span>`).join('')}</div><button class="btn" style="width:100%;margin-top:10px" data-a="bank" ${lvl?'':'disabled'}>Bank ${lvl?CH[lvl-1]:''}</button></div><div>${qCard(q,{rev,pk})}</div></div></div>`)}
  every(()=>{const t=Math.max(0,Math.ceil((end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;if(t<=0)fin()},250);
  ACT.bank=()=>{if(!lvl)return;bank+=CH[lvl-1];lvl=0;sfx('bank');draw()};
- ACT.pick=b=>{if(lock)return;lock=true;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');if(ok){lvl++;if(lvl===CH.length){bank+=CH[lvl-1];lvl=0;toast('Full chain! 250 banked automatically.')}}else{if(lvl)toast(`Chain broken. ${CH[lvl-1]} lost.`);lvl=0}draw(true,pk);later(()=>{q=pick();lock=false;draw()},ok?500:1200)};
+ ACT.pick=b=>{if(lock)return;lock=true;const pk=+b.dataset.i,ok=pk===q.ans;sfx(ok?'ok':'no');record(q,ok);if(ok){lvl++;if(lvl===CH.length){bank+=CH[lvl-1];lvl=0;toast('Full chain! 250 banked automatically.')}}else{if(lvl)toast(`Chain broken. ${CH[lvl-1]} lost.`);lvl=0}draw(true,pk);later(()=>{q=pick();lock=false;draw()},ok?500:1200)};
  draw()}
 
 /* ---------- FACE-OFF ---------- */
@@ -389,7 +428,7 @@ function faceSetup(){start();paint(`${bar('Face-Off')}<div class="wrap"><div cla
  <label class="field">Bottom player<input id="p0" maxlength="16" value="${esc(S.name||'Player 1')}"></label><label class="field">Top player<input id="p1" maxlength="16" value="Player 2"></label><p class="k">First to</p>${segH('ft',[5,7,10],7)}</div><div class="btns"><button class="btn big" data-a="go">Face off</button></div></div>`);
  ACT.go=()=>{if(need())return;const n=[$('#p0').value.trim()||'Player 1',$('#p1').value.trim()||'Player 2'];faceoff(n,+segv('ft'))}}
 function faceoff(names,target){start();document.body.classList.add('fo');const sc=[0,0];let q,ph,who,tried,msg,stop=()=>{};
- function next(){q=pick();ph='open';who=-1;tried=[];msg='';draw();stop();stop=qTimer(15,()=>{if(ph==='open')reveal('Nobody buzzed in time.')})}
+ function next(){q=pick({R:(rating(names[0])+rating(names[1]))/2,tp:.68});ph='open';who=-1;tried=[];msg='';draw();stop();stop=qTimer(15,()=>{if(ph==='open')reveal('Nobody buzzed in time.')})}
  function reveal(m){stop();ph='rev';msg=m;draw();later(()=>{const w=sc.findIndex(s=>s>=target);if(w>=0){document.body.classList.remove('fo');return result({title:'Face-Off',big:names[w],unit:`wins ${sc[w]} – ${sc[1-w]}`,again:()=>faceoff(names,target)})}next()},q.x?2800:2000)}
  function half(p){let body;
   if(ph==='open')body=tried.includes(p)?`<p class="lock">Locked out. ${esc(names[1-p])} can steal.</p>`:`<button class="buzzer" data-a="buzz" data-p="${p}" aria-label="Buzz for ${esc(names[p])}">Buzz</button>`;
@@ -398,7 +437,7 @@ function faceoff(names,target){start();document.body.classList.add('fo');const s
   return `<div class="half ${p?'flip':''}" style="--pc:${p?'#2f7de1':'#ff3346'};--c:${(CATS[q.c]||CATS.gen).c}"><div class="hp"><span>${esc(names[p])}</span><span class="hs">${sc[p]}</span></div><h3 class="qt">${esc(q.q)}</h3>${body}</div>`}
  function draw(){paint(`<div class="fo">${half(1)}<div class="mid">${esc((CATS[q.c]||CATS.gen).n)} · first to ${target}</div>${half(0)}<button class="x" data-a="home" aria-label="Quit">×</button></div>`)}
  function buzz(p){if(ph!=='open'||tried.includes(p))return;stop();sfx('buzz');who=p;ph='ans';draw();stop=qTimer(8,()=>answer(-1))}
- function answer(i){if(ph!=='ans')return;stop();if(i===q.ans){sfx('ok');sc[who]++;reveal(`${names[who]} got it!`)}else{sfx('no');tried.push(who);if(tried.length<2){ph='open';who=-1;draw();stop=qTimer(8,()=>{if(ph==='open')reveal('No steal. Nobody got it.')})}else reveal('Both wrong!')}}
+ function answer(i){if(ph!=='ans')return;stop();record(q,i===q.ans,names[who]);if(i===q.ans){sfx('ok');sc[who]++;reveal(`${names[who]} got it!`)}else{sfx('no');tried.push(who);if(tried.length<2){ph='open';who=-1;draw();stop=qTimer(8,()=>{if(ph==='open')reveal('No steal. Nobody got it.')})}else reveal('Both wrong!')}}
  ACT.buzz=b=>buzz(+b.dataset.p);ACT.fpick=b=>answer(+b.dataset.i);
  ACT.key=e=>{const k=e.key.toLowerCase();if(k==='a')buzz(0);if(k==='l')buzz(1)};
  next()}
@@ -414,9 +453,9 @@ function pass(pl,target,timed){start();const sc=pl.map(()=>0);let t=0,q,stop=()=
  const board=()=>`<ol class="board">${pl.map((n,i)=>`<li class="${i===t?'cur':''}"><span>${esc(n)}</span><b>${sc[i]}</b></li>`).join('')}</ol>`;
  function hand(){stop();paint(`${bar('Pass & Play')}<div class="wrap"><div class="handoff"><p class="k">Pass the phone to</p><div class="bigname">${esc(pl[t])}</div><button class="btn big" data-a="ready">I'm ready</button><p class="note">First to ${target} wins</p></div>${board()}</div>`)}
  function draw(rev,pk){paint(`${bar('Pass & Play')}<div class="wrap"><p class="k">${esc(pl[t])}'s question</p>${qCard(q,{rev,pk,timer:timed&&!rev})}${board()}</div>`)}
- ACT.ready=()=>{q=pick();lock=false;draw();if(timed)stop=qTimer(20,()=>done(-1))};
+ ACT.ready=()=>{q=pick({R:rating(pl[t]),tp:.7});lock=false;draw();if(timed)stop=qTimer(20,()=>done(-1))};
  ACT.pick=b=>done(+b.dataset.i);
- function done(i){if(lock)return;lock=true;stop();const ok=i===q.ans;sfx(ok?'ok':'no');if(ok)sc[t]++;draw(true,i);
+ function done(i){if(lock)return;lock=true;stop();const ok=i===q.ans;sfx(ok?'ok':'no');record(q,ok,pl[t]);if(ok)sc[t]++;draw(true,i);
   later(()=>{if(sc[t]>=target)return result({title:'Pass & Play',big:pl[t],unit:'wins!',lines:[pl.map((n,k)=>`${esc(n)} ${sc[k]}`).join(' · ')],again:()=>pass(pl,target,timed)});t=(t+1)%pl.length;hand()},q.x?2600:1700)}
  hand()}
 
@@ -447,11 +486,11 @@ async function host(style,target){start();const code=mkcode(4);let R;
   chg?pub():draw()});
  function checkWin(){const top=Object.entries(st.sc).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=target){st.ph='over';st.win=top[0];sfx('win')}}
  function reveal(){clearTimeout(tmo);st.ans=q.a;st.ph='rev';st.res={};
-  if(style==='tap'){const right=Object.entries(picks).filter(([,v])=>v.i===q.ans).sort((a,b)=>a[1].at-b[1].at);right.forEach(([p],n)=>{st.sc[p]=(st.sc[p]||0)+(n?1:2)});Object.keys(picks).forEach(p=>st.res[p]=picks[p].i===q.ans);st.msg=right.length?`${nm(right[0][0])} was fastest. ${right.length} got it right.`:'Nobody got that one.'}
+  if(style==='tap'){const right=Object.entries(picks).filter(([,v])=>v.i===q.ans).sort((a,b)=>a[1].at-b[1].at);right.forEach(([p],n)=>{st.sc[p]=(st.sc[p]||0)+(n?1:2)});Object.keys(picks).forEach(p=>{st.res[p]=picks[p].i===q.ans;record(q,st.res[p],'~room')});st.msg=right.length?`${nm(right[0][0])} was fastest. ${right.length} got it right.`:'Nobody got that one.'}
   else if(!st.msg)st.msg='Nobody got that one.';checkWin();pub()}
- ACT.next=()=>{q=pick();st.seq++;st.r=0;st.q={c:q.c,q:q.q,o:style==='tap'?q.o:null};st.ans=null;st.buz=null;st.locked=[];st.res={};st.msg='';picks={};st.ph='open';if(style==='tap'){st.dur=20;clearTimeout(tmo);tmo=later(reveal,20000)}pub()};
- ACT.right=()=>{if(!st.buz)return;st.sc[st.buz]=(st.sc[st.buz]||0)+1;st.msg=`${nm(st.buz)} got it!`;st.res={[st.buz]:true};sfx('ok');reveal()};
- ACT.wrong=()=>{if(!st.buz)return;sfx('no');st.locked.push(st.buz);st.msg=`${nm(st.buz)} was wrong. Buzzers open again.`;st.buz=null;st.r++;st.ph='open';pub()};
+ ACT.next=()=>{q=pick({R:rating('~room'),tp:.62});st.seq++;st.r=0;st.q={c:q.c,q:q.q,o:style==='tap'?q.o:null};st.ans=null;st.buz=null;st.locked=[];st.res={};st.msg='';picks={};st.ph='open';if(style==='tap'){st.dur=20;clearTimeout(tmo);tmo=later(reveal,20000)}pub()};
+ ACT.right=()=>{if(!st.buz)return;record(q,true,'~room');st.sc[st.buz]=(st.sc[st.buz]||0)+1;st.msg=`${nm(st.buz)} got it!`;st.res={[st.buz]:true};sfx('ok');reveal()};
+ ACT.wrong=()=>{if(!st.buz)return;sfx('no');record(q,false,'~room');st.locked.push(st.buz);st.msg=`${nm(st.buz)} was wrong. Buzzers open again.`;st.buz=null;st.r++;st.ph='open';pub()};
  ACT.skip=()=>{if(style==='shout')st.msg='';reveal()};
  ACT.again=()=>{Object.keys(st.sc).forEach(p=>st.sc[p]=0);st.ph='lobby';st.win=null;st.msg='';pub()};
  function board(){const ids=Object.keys(st.sc).sort((a,b)=>st.sc[b]-st.sc[a]);return ids.length?`<ol class="board">${ids.map(p=>`<li class="${present.includes(p)?'':'gone'} ${p===st.buz?'cur':''}"><span>${esc(nm(p))}${st.res[p]===true?' <span class="okc">✓</span>':st.res[p]===false?' <span class="noc">✗</span>':''}</span><b>${st.sc[p]}</b></li>`).join('')}</ol>`:'<p class="note">No players yet.</p>'}
@@ -530,11 +569,11 @@ async function tagGame(code){start();await getDb();const me=(LS.get('tags',[]).f
  ACT.share=()=>copy(`Play Tag with me in Know-It-All! Open the app, tap Tag, then join with code ${code}.`);
  ACT.nudge=()=>g&&copy(`${g.players[g.turn]}, it's your turn in Know-It-All Tag (game ${code}). Open the app and tap Tag.`);
  ACT.take=async b=>{if(!g||g.turn!==me||g.win!=null)return;b.disabled=true;busy=true;let q;
-  if(g.pend&&g.pend.by===me&&g.pend.q)q=g.pend.q;else{const p=pick({cats:Array.isArray(g.cats)&&g.cats.length?g.cats:S.cats});q={c:p.c,q:p.q,o:p.o,ans:p.ans,a:p.a,x:p.x||'',s:p.s,d:p.d};g.pend={by:me,q};
+  if(g.pend&&g.pend.by===me&&g.pend.q)q=g.pend.q;else{const p=pick({cats:Array.isArray(g.cats)&&g.cats.length?g.cats.filter(k=>CATS[k]):S.cats,R:rating(g.players[me]),tp:.7});q={id:p.id,r:p.r,c:p.c,q:p.q,o:p.o,ans:p.ans,a:p.a,x:p.x||'',s:p.s,d:p.d};g.pend={by:me,q};
    try{await TS.put(code,g)}catch(e){busy=false;b.disabled=false;return toast("Couldn't save your turn. You may need edit access to this app.")}}
   let lock=false;const show=(rev,pk)=>paint(`${bar('Tag · '+code)}<div class="wrap"><p class="k">${esc(g.players[me])}'s question</p>${qCard(q,{rev,pk,timer:!rev})}</div>`);show();
   stop=qTimer(30,()=>ans(-1));ACT.pick=x=>ans(+x.dataset.i);
-  async function ans(i){if(lock)return;lock=true;stop();const ok=i===q.ans;sfx(ok?'ok':'no');show(true,i);
+  async function ans(i){if(lock)return;lock=true;stop();const ok=i===q.ans;sfx(ok?'ok':'no');record(q,ok,String(g.players[me]));show(true,i);
    const d=JSON.parse(JSON.stringify(g));d.scores[me]+=ok?1:0;d.log=[{p:me,ok,q:String(q.q).slice(0,90),at:Date.now()},...(d.log||[])].slice(0,20);d.pend=null;d.turn=(me+1)%d.players.length;if(d.scores[me]>=d.target)d.win=me;
    try{await TS.put(code,d);g=d}catch(e){toast("Couldn't save your answer. Check your connection.")}
    later(()=>{busy=false;draw()},q.x?3200:2000)}};
@@ -550,11 +589,25 @@ function renderHome(){
  $('#gbtn').disabled=!SAMPLE;if(!SAMPLE&&!$('#gnote').dataset.busy)$('#gnote').textContent='Fresh packs work when the app is opened from its claude.ai link.';else if(!$('#gnote').dataset.busy)$('#gnote').textContent='';
  $('#packs').innerHTML=PACKS.map(p=>`<li style="--c:${(CATS[p.c]||CATS.gen).c}"><i></i><span>${esc(p.t)}</span><small>${p.qs.length} questions</small><button data-a="delpack" data-id="${esc(p.id)}" aria-label="Delete pack">Delete</button></li>`).join('');
  const B=S.best,r=(l,v)=>`<div><small>${l}</small><b>${v}</b></div>`;
- $('#recs').innerHTML=r('Climb',B.climb!=null?fmt(B.climb):'—')+r('Blitz',B.blitz??'—')+r('Chain',B.chain!=null?fmt(B.chain):'—')+r('Wheel',B.wheel!=null?B.wheel+' turns':'—')}
+ renderStats();$('#recs').innerHTML=r('Climb',B.climb!=null?fmt(B.climb):'—')+r('Blitz',B.blitz??'—')+r('Chain',B.chain!=null?fmt(B.chain):'—')+r('Wheel',B.wheel!=null?B.wheel+' turns':'—')}
+const LV=[[850,'Rookie'],[950,'Contender'],[1050,'Sharp'],[1150,'Brainbox'],[1e9,'Know-It-All']];
+function renderStats(){
+ const lv=LV.findIndex(([m])=>SK.R<m),lo=lv?LV[lv-1][0]:750,hi=lv<4?LV[lv][0]:1300,pct=Math.max(4,Math.min(100,(SK.R-lo)/(hi-lo)*100));
+ $('#lvl').innerHTML=`<div><small>Your level</small><b>${LV[lv][1]}</b></div><div><small>${ST.n?`${fmt(ST.n)} answers · ${Math.round(ST.ok/ST.n*100)}% right · rating ${SK.R}`:'Play a solo game to find your level.'}</small>${lv<4?`<div class="meter"><i style="width:${pct}%"></i></div><small style="margin-top:4px">Next: ${LV[lv+1][1]}</small>`:''}</div>`;
+ const hasG=GLOB.players>0;
+ $('#cstats').innerHTML=ST.n||hasG?`<h3 style="margin:16px 0 4px;font-size:16px">Right answers by category${hasG?' (line = everyone)':''}</h3>`+ORDER.map(k=>{const m=ST.c[k],g=GLOB.c[k];const mp=m&&m[0]+m[1]?m[0]/(m[0]+m[1]):null,gp=g&&g[0]+g[1]?g[0]/(g[0]+g[1]):null;if(mp==null&&gp==null)return '';
+  return `<div class="cbar" style="--c:${CATS[k].c}"><span>${CATS[k].n}</span><span class="tr">${mp!=null?`<i style="width:${mp*100}%"></i>`:''}${gp!=null?`<u style="left:calc(${gp*100}% - 1px)"></u>`:''}</span><b>${mp!=null?Math.round(mp*100)+'%':'—'}</b></div>`}).join(''):'';
+ const src=hasG?GLOB.q:Object.fromEntries(Object.entries(ST.q).map(([k,v])=>[k,[v[0],v[0]+v[1]]]));
+ const byId=new Map(ALL.map(q=>[q.id,q]));
+ const tough=Object.entries(src).filter(([k,v])=>v[1]>=2&&byId.has(k)).map(([k,v])=>[byId.get(k),v[0]/v[1],v[1]]).sort((a,b)=>a[1]-b[1]).slice(0,5);
+ $('#tough').innerHTML=tough.length?`<h3 style="margin:16px 0 4px;font-size:16px">Toughest questions${hasG?' for everyone':' for you'}</h3><ul class="tough">${tough.map(([q,r,n])=>`<li><span>${esc(q.q)} <small class="note">${esc(q.a)}</small></span><b>${Math.round(r*100)}% of ${n}</b></li>`).join('')}</ul>`:'';
+ $('#glob').textContent=hasG?`Everyone playing this app: ${GLOB.players+1} players, ${fmt(GLOB.n+ST.n)} answers, ${Math.round((GLOB.ok+ST.ok)/Math.max(1,GLOB.n+ST.n)*100)}% right.`:''}
 const MODES={climb:()=>{if(!need())climbSetup()},blitz,wheel,chain,faceoff:faceSetup,pass:passSetup,live:liveMenu,tag:tagHome};
 const G={home:goHome,
  mute:b=>{S.mute=!S.mute;LS.set('mute',S.mute);b.textContent=S.mute?'Sound off':'Sound on'},
  seg:b=>{const s=b.parentElement;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(s.dataset.k==='src'){S.src=b.dataset.v;LS.set('src',S.src);renderHome()}ACT.segChange&&ACT.segChange(s.dataset.k)},
+ reset:b=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to wipe your level, stats and records';setTimeout(()=>{b.dataset.sure='';b.textContent='Reset my progress'},4000);return}
+  Object.assign(SK,{R:950,n:0,P:{}});Object.assign(ST,{q:{},c:{},n:0,ok:0});QD={};S.best={};['skill','stats','qd','best','seen'].forEach(k=>LS.set(k,k==='seen'?[]:k==='best'?{}:k==='qd'?{}:k==='skill'?SK:ST));SEEN.clear();if(UID)syncNow();b.dataset.sure='';b.textContent='Reset my progress';renderHome();toast('Progress reset')},
  delpack:b=>{PACKS=PACKS.filter(p=>p.id!==b.dataset.id);LS.set('packs',PACKS);rebuild();renderHome();toast('Pack deleted')}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-go],[data-cat]');if(!b||b.disabled)return;
  if(b.dataset.go)return MODES[b.dataset.go]();
@@ -572,12 +625,13 @@ $('#genf').addEventListener('submit',async e=>{e.preventDefault();if(!SAMPLE)ret
 /* ---------- boot ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 rebuild();renderHome();
-fetch('questions.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(raw=>{BANK=raw.map((x,i)=>({id:'b'+i,c:x[0],q:x[1],a:x[2],w:x[3],d:x[4],s:x[5]}));rebuild();renderHome()}).catch(()=>{BANK.err=1;renderHome()});
+fetch('questions.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(raw=>{BANK=raw.map((x,i)=>({id:'b'+i,c:x[0],q:x[1],a:x[2],w:x[3],d:x[4],s:x[5],r:x[6]}));rebuild();renderHome()}).catch(()=>{BANK.err=1;renderHome()});
 const CL=window.claude;
 if(CL&&CL.use){
  CL.use('sample').then(s=>{SAMPLE=s;renderHome()}).catch(()=>{});
  P.room=CL.use('room').then(r=>(ROOM=r)).catch(()=>null);
- P.db=CL.use('db').then(d=>(DB=d)).catch(()=>null)}
+ P.db=CL.use('db').then(d=>(DB=d)).catch(()=>null);
+ CL.use('user').then(u=>{USER=u;syncInit()}).catch(()=>{})}
 }
 </script>
 </body>
