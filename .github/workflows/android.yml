@@ -57,6 +57,19 @@ jobs:
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
 
+      - name: Use Google's Maven Central mirror
+        # Maven Central sometimes rate-limits GitHub's build servers (HTTP 429).
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'EOF'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          allprojects {
+            buildscript { repositories { maven { url mirror } } }
+            repositories { maven { url mirror } }
+          }
+          settingsEvaluated { s -> s.pluginManagement.repositories { maven { url mirror } } }
+          EOF
+
       - name: Build the APK
         env:
           KIA_KEY: ${{ secrets.KIA_KEY }}
