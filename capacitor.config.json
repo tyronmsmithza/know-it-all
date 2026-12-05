@@ -1,0 +1,15 @@
+{
+  "appId": "za.tyronsmith.knowitall",
+  "appName": "Know-It-All",
+  "webDir": "www",
+  "backgroundColor": "#2c0b1b",
+  "android": {
+    "backgroundColor": "#2c0b1b"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#2c0b1b"
+    }
+  }
+}

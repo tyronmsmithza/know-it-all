@@ -2,9 +2,9 @@
 
 A general-knowledge quiz game that runs in any browser and installs on your phone like an app.
 
-**Play it:** https://tyronmsmithza.github.io/know-it-all/
+**Android app:** download **Know-It-All.apk** from the [latest release](https://github.com/tyronmsmithza/know-it-all/releases/latest) on your phone and install it.
 
-On a phone, open the link and choose **Add to Home Screen** (iPhone: Share → Add to Home Screen; Android: menu → Install app). After the first visit it works offline.
+**Play in a browser:** https://tyronmsmithza.github.io/know-it-all/ (on iPhone: Share → Add to Home Screen). After the first visit it works offline.
 
 ## Game modes
 
@@ -51,6 +51,14 @@ python3 tools/build.py                               # writes questions.json
 
 Run both from the repo root. `build.py` needs `pip install wordfreq`; it uses `tools/metric.py` for the unit conversion.
 
+## The Android app
+
+Every push to `main` runs `.github/workflows/android.yml` on GitHub. It wraps the game in a native Android app with [Capacitor](https://capacitorjs.com), builds the APK and publishes it as a new release (v1.0.<build number>).
+
+- **Signing:** the app's key is in `signing/know-it-all.keystore.enc`, encrypted. The workflow decrypts it with the repository secret `KIA_KEY`, so each new version installs over the last one and keeps your progress. Without the secret it builds a test version with a throwaway key.
+- **Icons and splash screen** are generated from the images in `assets/`.
+- **To rebuild without changing anything:** Actions tab → Android app → Run workflow.
+
 ## Project layout
 
 ```
@@ -59,6 +67,12 @@ questions.json        question bank: [category, question, answer, [wrong×3], ti
 sw.js                 offline cache
 manifest.webmanifest  install-as-app settings
 icon*.png, icon.svg   app icons
+fonts/                bundled fonts (SIL Open Font License) so everything works offline
+assets/               app icon and splash images for the Android build
+signing/              encrypted Android signing key
+package.json          Capacitor, used only by the Android build
+capacitor.config.json Android app id, name and colours
+.github/workflows/    the Android build
 tools/                scripts that build questions.json
 ```
 

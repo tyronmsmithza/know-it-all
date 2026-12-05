@@ -10,8 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="Know-It-All: a general-knowledge quiz game with solo and party modes.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;800&display=swap">
+<style>@font-face{font-family:Bungee;font-weight:400;font-display:swap;src:url(fonts/bungee-latin-400-normal.woff2) format("woff2")}@font-face{font-family:Figtree;font-weight:400;font-display:swap;src:url(fonts/figtree-latin-400-normal.woff2) format("woff2")}@font-face{font-family:Figtree;font-weight:600;font-display:swap;src:url(fonts/figtree-latin-600-normal.woff2) format("woff2")}@font-face{font-family:Figtree;font-weight:800;font-display:swap;src:url(fonts/figtree-latin-800-normal.woff2) format("woff2")}</style>
 <style>
 /* VOICE: loud, playful Saturday-night quiz show.
    IDEA: a TV quiz studio set — marquee title, six-wedge category wheel, giant red buzzer.
@@ -342,9 +341,11 @@ function qCard(q,o={}){
  const opts=o.opts===false?'':`<div class="opts">${q.o.map((t,i)=>{let c='';if(rev)c=i===q.ans?'ok':i===o.pk?'no':'dim';if(hide.includes(i))c+=' gone';return `<button class="opt ${c}" data-a="${o.act||'pick'}" data-i="${i}" ${rev||hide.includes(i)||o.lock?'disabled':''}><b>${'ABCD'[i]}</b><span>${esc(t)}</span></button>`}).join('')}</div>`;
  return `<article class="qc" style="--c:${C.c}"><div class="qm"><span class="chip"><i></i>${esc(C.n)}</span>${q.s==='c'?'<span class="fresh">Fresh from Claude</span>':''}${q.s!=='o'&&q.d?`<span class="diff">${['','Easy','Medium','Hard'][q.d]}</span>`:''}</div><h3 class="qt">${esc(q.q)}</h3>${o.timer?'<div class="tbar"><i id="tb"></i></div>':''}${opts}${o.showAns?`<p class="ansline">Answer: <b>${esc(q.a)}</b></p>`:''}${rev&&q.x?`<p class="fact">${esc(q.x)}</p>`:''}</article>`}
 function qTimer(sec,onEnd){const t0=Date.now();let id=every(()=>{const f=1-(Date.now()-t0)/(sec*1000);const b=$('#tb');if(b)b.style.width=Math.max(0,f*100)+'%';if(f<=0){clearInterval(id);onEnd()}},100);return()=>clearInterval(id)}
-function start(){stopAll();$('#home').hidden=true;$('.hero').hidden=true;$('#play').hidden=false;ACT={};scrollTo(0,0)}
+let inMode=false;
+addEventListener('popstate',()=>{if(inMode){inMode=false;goHome()}});
+function start(){if(!inMode){try{history.pushState({kia:1},'')}catch(e){}inMode=true}stopAll();$('#home').hidden=true;$('.hero').hidden=true;$('#play').hidden=false;ACT={};scrollTo(0,0)}
 function stopAll(){T.forEach(clearTimeout);T=[];CLEAN.splice(0).forEach(f=>{try{f()}catch(e){}});document.body.classList.remove('fo')}
-function goHome(){stopAll();ACT={};$('#play').hidden=true;$('#play').innerHTML='';$('#home').hidden=false;$('.hero').hidden=false;renderHome();scrollTo(0,0)}
+function goHome(){inMode=false;stopAll();ACT={};$('#play').hidden=true;$('#play').innerHTML='';$('#home').hidden=false;$('.hero').hidden=false;renderHome();scrollTo(0,0)}
 const paint=h=>{$('#play').innerHTML=h};
 function result({title,big,unit='',lines=[],again,key,val,low}){
  T.forEach(clearTimeout);T=[];let rec='';
@@ -603,7 +604,7 @@ function renderStats(){
  $('#tough').innerHTML=tough.length?`<h3 style="margin:16px 0 4px;font-size:16px">Toughest questions${hasG?' for everyone':' for you'}</h3><ul class="tough">${tough.map(([q,r,n])=>`<li><span>${esc(q.q)} <small class="note">${esc(q.a)}</small></span><b>${Math.round(r*100)}% of ${n}</b></li>`).join('')}</ul>`:'';
  $('#glob').textContent=hasG?`Everyone playing this app: ${GLOB.players+1} players, ${fmt(GLOB.n+ST.n)} answers, ${Math.round((GLOB.ok+ST.ok)/Math.max(1,GLOB.n+ST.n)*100)}% right.`:''}
 const MODES={climb:()=>{if(!need())climbSetup()},blitz,wheel,chain,faceoff:faceSetup,pass:passSetup,live:liveMenu,tag:tagHome};
-const G={home:goHome,
+const G={home:()=>{if(inMode&&history.state&&history.state.kia)history.back();else goHome()},
  mute:b=>{S.mute=!S.mute;LS.set('mute',S.mute);b.textContent=S.mute?'Sound off':'Sound on'},
  seg:b=>{const s=b.parentElement;s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(s.dataset.k==='src'){S.src=b.dataset.v;LS.set('src',S.src);renderHome()}ACT.segChange&&ACT.segChange(s.dataset.k)},
  reset:b=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to wipe your level, stats and records';setTimeout(()=>{b.dataset.sure='';b.textContent='Reset my progress'},4000);return}
@@ -623,7 +624,7 @@ $('#genf').addEventListener('submit',async e=>{e.preventDefault();if(!SAMPLE)ret
  delete note.dataset.busy;btn.disabled=!SAMPLE;renderHome()});
 
 /* ---------- boot ---------- */
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
 rebuild();renderHome();
 fetch('questions.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(raw=>{BANK=raw.map((x,i)=>({id:'b'+i,c:x[0],q:x[1],a:x[2],w:x[3],d:x[4],s:x[5],r:x[6]}));rebuild();renderHome()}).catch(()=>{BANK.err=1;renderHome()});
 const CL=window.claude;
