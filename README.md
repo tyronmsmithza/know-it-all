@@ -24,6 +24,16 @@ A general-knowledge quiz game that runs in any browser and installs on your phon
 | **Tag** | One question per turn, then it tags the next player, each on their own phone. Games run over days; join with a 5-letter code. |
 | **Live Room** | Everyone on their own phone, in the room or remote. The host gets a 4-letter code. Buzz & shout: first buzz (by server time) answers out loud and the host judges. Tap it: everyone picks; the fastest right answer scores double. |
 
+## Standard and Kids
+
+Every player picks **Standard** (16 and over) or **Kids** (under 16).
+
+- **This phone:** the first time the app opens it asks who's playing; switch any time at the top of the Play screen. Solo games, levels and records are kept separately for each.
+- **Pass & Play, Face-Off and Tag:** tap **Kids** next to any player under 16. In Pass & Play and Tag each player gets their own kind of question on their turn; in Face-Off, if either player is Kids, both get kids questions.
+- **Live Room:** players choose when they join. The host picks Standard, Kids, or **Match players**: Standard if everyone is 16+, Kids if everyone is under 16, alternating if it's a family game.
+
+The kids set (`tools/kids.py`, 240 questions, 30 per category) is written for ages 8 to 15: things children know from school, animals, space, sport, family films and games, and South Africa, with nothing violent, scary or adult. Kids questions have their own difficulty ratings and each kid gets their own skill rating, so the game adapts to them separately.
+
 ## Difficulty that adapts
 
 Every answer is tracked on the phone. Each question has a difficulty rating and each player has a skill rating, like chess ratings:

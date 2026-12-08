@@ -2,6 +2,7 @@ import json, random, re, sys
 from wordfreq import zipf_frequency as zf
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from originals import SA
+from kids import KIDS
 from metric import conv, imperial_left
 
 STOP=set('the a an of in on at to for and or is was are were what which who whom whose this that these those how many much did does do by with from as it its his her their be been name called known one first'.split())
@@ -85,5 +86,11 @@ for i, p in enumerate(ranked):
 out = [p[:6] + [p[8]] for p in out]
 for q, a, w, d in SA:
     out.append(['rsa', q, a, w, d, 'k', [0, 850, 1000, 1150][d]])
+seen_k = set()
+for c, q, a, w, d in KIDS:
+    assert c in MAP or c == 'rsa', c
+    assert a not in w and len(set(w)) == 3 and q not in seen_k, q
+    seen_k.add(q)
+    out.append([c, q, a, w, d, 'kid', [0, 850, 950, 1050][d]])
 print('total', len(out))
 json.dump(out, open('questions.json', 'w'), ensure_ascii=False, separators=(',', ':'))
