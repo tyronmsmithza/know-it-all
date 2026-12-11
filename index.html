@@ -415,7 +415,7 @@ function showTab(t){if(!document.querySelector(`.tab[data-tab="${t}"]`))t='play'
 function qCard(q,o={}){
  const C=CATS[q.c]||CATS.gen,rev=!!o.rev,hide=o.hide||[];
  const opts=o.opts===false?'':`<div class="opts">${q.o.map((t,i)=>{let c='';if(rev)c=i===q.ans?'ok':i===o.pk?'no':'dim';if(hide.includes(i))c+=' gone';return `<button class="opt ${c}" data-a="${o.act||'pick'}" data-i="${i}" ${rev||hide.includes(i)||o.lock?'disabled':''}><b>${'ABCD'[i]}</b><span>${esc(t)}</span></button>`}).join('')}</div>`;
- return `<article class="qc" style="--c:${C.c}"><div class="qm"><span class="chip"><i></i>${esc(C.n)}</span>${q.kid?'<span class="fresh kq">Kids</span>':''}${q.s==='c'?'<span class="fresh">Fresh from Claude</span>':''}${q.s!=='o'&&q.d?`<span class="diff">${['','Easy','Medium','Hard'][q.d]}</span>`:''}</div><h3 class="qt">${esc(q.q)}</h3>${o.timer?'<div class="tbar"><i id="tb"></i></div>':''}${opts}${o.showAns?`<p class="ansline">Answer: <b>${esc(q.a)}</b></p>`:''}${rev&&q.x?`<p class="fact">${esc(q.x)}</p>`:''}</article>`}
+ return `<article class="qc" style="--c:${C.c}"><div class="qm"><span class="chip"><i></i>${esc(C.n)}</span>${q.kid?'<span class="fresh kq">Kids</span>':''}${q.s==='c'?'<span class="fresh">Fresh from Claude</span>':''}${(q.s==='k'||q.s==='kid'||q.s==='c')&&q.d?`<span class="diff">${['','Easy','Medium','Hard'][q.d]||''}</span>`:''}</div><h3 class="qt">${esc(q.q)}</h3>${o.timer?'<div class="tbar"><i id="tb"></i></div>':''}${opts}${o.showAns?`<p class="ansline">Answer: <b>${esc(q.a)}</b></p>`:''}${rev&&q.x?`<p class="fact">${esc(q.x)}</p>`:''}</article>`}
 function qTimer(sec,onEnd){const t0=Date.now();let id=every(()=>{const f=1-(Date.now()-t0)/(sec*1000);const b=$('#tb');if(b)b.style.width=Math.max(0,f*100)+'%';if(f<=0){clearInterval(id);onEnd()}},100);return()=>clearInterval(id)}
 let inMode=false;
 addEventListener('popstate',()=>{if(inMode){inMode=false;goHome()}});
@@ -436,6 +436,20 @@ const segH=(k,vals,def,lab=v=>v)=>`<div class="seg" data-k="${k}">${vals.map(v=>
 const need=()=>{if(!ALL.length){toast('Questions are still loading…');return true}return false};
 
 /* ---------- THE CLIMB ---------- */
+/* Rungs 1-3 are level 1 (very easy) ... rungs 13-15 level 5 (very hard), on a fixed scale.
+   Standard climbs use the hand-made ladder set first; otherwise the pool is sorted by
+   difficulty rating and each rung takes from a slice that moves from easiest to hardest. */
+function climbPick(i,kid,avoid){
+ const lvl=Math.floor(i/3)+1,take=q=>{SEEN.add(q.id);return deal(q)};
+ if(!kid){let L=ALL.filter(q=>q.s==='lad'&&q.d===lvl&&q!==avoid&&q.id!==(avoid&&avoid.id));const inCat=L.filter(q=>S.cats.includes(q.c));if(inCat.length>=6)L=inCat;
+  let f=L.filter(q=>!SEEN.has(q.id));if(!f.length){L.forEach(q=>SEEN.delete(q.id));f=L}if(f.length)return take(f[rnd(f.length)])}
+ if(kid){const d=i<5?1:i<10?2:3;let L=ALL.filter(q=>q.kid&&q.d===d&&(!avoid||q.id!==avoid.id));const inCat=L.filter(q=>S.cats.includes(q.c));if(inCat.length>=6)L=inCat;
+  let f=L.filter(q=>!SEEN.has(q.id));if(!f.length){L.forEach(q=>SEEN.delete(q.id));f=L}if(f.length)return take(f[rnd(f.length)])}
+ let P=pool(S.cats,0,kid);if(P.length<50)P=ALL.filter(q=>!!q.kid===!!kid);if(!P.length)return pick({kid});
+ const R=P.map(q=>[qRating(q),q]).sort((a,b)=>a[0]-b[0]),n=R.length,mid=.03+.92*i/14;
+ const lo=Math.max(0,Math.floor((mid-.04)*n)),hi=Math.min(n,Math.max(lo+1,Math.ceil((mid+.04)*n)));
+ let c=R.slice(lo,hi).map(x=>x[1]).filter(q=>!SEEN.has(q.id)&&(!avoid||q.id!==avoid.id));if(!c.length)c=R.slice(lo,hi).map(x=>x[1]);
+ return take(c[rnd(c.length)])}
 const LAD=[100,200,300,500,1000,2000,4000,8000,16000,32000,64000,125000,250000,500000,1000000],SAFE=[4,9];
 function climbSetup(){start();paint(`${bar('The Climb')}<div class="wrap"><div class="card2"><h3>How it works</h3><p>Fifteen questions get harder as you climb. Hit 1,000 and 32,000 points and those are safe, even if you slip later. One wrong answer and you fall to your last safe level, or walk away whenever you like.</p><p>Lifelines, once each: <b>50:50</b> removes two wrong answers, <b>Crowd</b> polls the studio audience, <b>Swap</b> changes the question${SAMPLE?', and <b>Phone Claude</b> calls a friend who knows a bit about everything':''}.</p></div><div class="btns"><button class="btn big" data-a="go">Start the climb</button>${SAMPLE?'<button class="btn ghost" data-a="ai">Claude writes my ladder</button>':''}</div><p class="note" id="aint"></p></div>`);
  ACT.go=()=>{if(!need())climb(null,S.kid)};
@@ -445,17 +459,17 @@ function climbSetup(){start();paint(`${bar('The Climb')}<div class="wrap"><div c
   catch(e){b.disabled=false;$('#aint').textContent='Claude could not write the ladder just now. Start the climb with the question bank instead.'}}}
 function climb(qs=null,kid=S.kid){
  start();let i=0,q,hide=[],note='',lock=false,life={ff:1,crowd:1,swap:1,phone:SAMPLE?1:0};
- const tp=()=>.92-.47*i/14,getQ=()=>qs?qs[i]:pick({tp:tp()});
+ const getQ=()=>qs?qs[i]:climbPick(i,kid);
  const safe=()=>{let s=0;SAFE.forEach(k=>{if(i>k)s=LAD[k]});return s};
  const won=()=>i?LAD[i-1]:0;
  q=getQ();
  function draw(rev,pk){paint(`${bar('The Climb')}<div class="wrap"><div class="ladder">${LAD.map((v,k)=>`<span class="${k<i?'done':''} ${k===i?'now':''} ${SAFE.includes(k)?'safe':''}" title="${fmt(v)}"></span>`).join('')}</div>
-  <div class="row"><div><p class="k">Question ${i+1} of 15, playing for</p><div class="big">${fmt(LAD[i])}</div></div><div class="right"><p class="k">Safe</p><b>${fmt(safe())}</b></div></div>
+  <div class="row"><div><p class="k">Question ${i+1} of 15 · level ${Math.floor(i/3)+1} of 5 · playing for</p><div class="big">${fmt(LAD[i])}</div></div><div class="right"><p class="k">Safe</p><b>${fmt(safe())}</b></div></div>
   <div class="lifes">${[['ff','50:50'],['crowd','Crowd'],['swap','Swap'],['phone','Phone Claude']].filter(([k])=>k!=='phone'||SAMPLE).map(([k,l])=>`<button data-a="ll" data-k="${k}" ${!life[k]||rev?'disabled':''}>${l}</button>`).join('')}</div>${note}
   ${qCard(q,{rev,pk,hide})}<div class="btns"><button class="btn ghost" data-a="walk" ${rev?'disabled':''}>Walk away with ${fmt(won())}</button></div></div>`)}
  ACT.ll=b=>{const k=b.dataset.k;if(!life[k]||lock)return;life[k]=0;
   if(k==='ff'){hide=shuf([0,1,2,3].filter(x=>x!==q.ans)).slice(0,2)}
-  if(k==='swap'){const n=pick({tp:tp()});if(n)q=n;hide=[];note=''}
+  if(k==='swap'){const n=climbPick(i,kid,q);if(n)q=n;hide=[];note=''}
   if(k==='crowd'){const live=[0,1,2,3].filter(x=>!hide.includes(x));const base=[0,.7,.55,.42][q.d||2]+Math.random()*.2;let rest=live.filter(x=>x!==q.ans).map(()=>Math.random()+.2);const sum=rest.reduce((a,b)=>a+b,0);const pc={};pc[q.ans]=base;live.filter(x=>x!==q.ans).forEach((x,n)=>pc[x]=(1-base)*rest[n]/sum);
    note=`<div class="poll">${[0,1,2,3].filter(x=>!hide.includes(x)).map(x=>{const v=Math.round(pc[x]*100);return `<div><b>${'ABCD'[x]}</b><span style="width:${v}%"></span><small>${v}%</small></div>`}).join('')}</div>`}
   if(k==='phone'){const asked=q;note='<p class="say">Ringing Claude…</p>';

@@ -3,6 +3,8 @@ from wordfreq import zipf_frequency as zf
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from originals import SA
 from kids import KIDS
+from kids2 import KIDS2
+from ladder import LADDER
 from metric import conv, imperial_left
 
 STOP=set('the a an of in on at to for and or is was are were what which who whom whose this that these those how many much did does do by with from as it its his her their be been name called known one first'.split())
@@ -37,7 +39,7 @@ MAP = {
  'spo': ['sports', 'hobbies'],
  'gen': ['general', 'world', 'for-kids'],
 }
-CAP = 650
+CAP = 3000  # per category; only Entertainment and General Knowledge have more than this
 BAD_OPT = re.compile(r'\b(all|none|both|neither) of (these|the above|them)\b|^(all|none|both|neither)\b|^(true|false|yes|no)$', re.I)
 BAD_Q = re.compile(r'\b(current|currently|recent|recently|today|nowadays|as of|latest|this year|last year|so far|lyric|XXX|following|of these|of the above|this one time)\b', re.I)
 FIX = {r'\bdont\b': "don't", r'\bdoesnt\b': "doesn't", r'\bdidnt\b': "didn't", r'\bisnt\b': "isn't", r'\bwasnt\b': "wasn't",
@@ -60,7 +62,7 @@ for cat, srcs in MAP.items():
             if len(o) != 4 or a not in o or len(set(o)) != 4: continue
             if any(BAD_OPT.search(v) for v in o): continue
             if BAD_Q.search(q) or not (14 <= len(q) <= 115): continue
-            if re.search(r"^Name (this|the) |pictured|shown (here|below)|this picture|this image|odd (one|game)", q, re.I): continue
+            if re.search(r"^Name (this|the) |pictured|shown (here|below)|this picture|this image|odd (one|game)|sound ?clip|this clip|audio|video clip|listen to|this song clip|screenshot|this photo|this logo", q, re.I): continue
             if max(len(v) for v in o) > 48: continue
             key = q.lower()
             if key in seen: continue
@@ -87,10 +89,16 @@ out = [p[:6] + [p[8]] for p in out]
 for q, a, w, d in SA:
     out.append(['rsa', q, a, w, d, 'k', [0, 850, 1000, 1150][d]])
 seen_k = set()
-for c, q, a, w, d in KIDS:
+for c, q, a, w, d in KIDS + KIDS2:
     assert c in MAP or c == 'rsa', c
     assert a not in w and len(set(w)) == 3 and q not in seen_k, q
     seen_k.add(q)
     out.append([c, q, a, w, d, 'kid', [0, 850, 950, 1050][d]])
+seen_l = set()
+for c, q, a, w, lvl in LADDER:
+    assert c in MAP or c == 'rsa', c
+    assert a not in w and len(set(w)) == 3 and q not in seen_l and 1 <= lvl <= 5, q
+    seen_l.add(q)
+    out.append([c, q, a, w, lvl, 'lad', [0, 700, 830, 960, 1090, 1220][lvl]])
 print('total', len(out))
 json.dump(out, open('questions.json', 'w'), ensure_ascii=False, separators=(',', ':'))

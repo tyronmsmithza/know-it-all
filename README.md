@@ -11,7 +11,7 @@ A general-knowledge quiz game that runs in any browser and installs on your phon
 ### Solo
 | Mode | How it plays |
 |---|---|
-| **The Climb** | 15 questions from easy to hard, up to 1,000,000 points. Safe levels at 1,000 and 32,000. Lifelines: 50:50, Crowd and Swap. Walk away whenever you like. |
+| **The Climb** | 15 questions that start very easy and get harder every three rungs (five levels on a fixed scale), up to 1,000,000 points. Safe levels at 1,000 and 32,000. Lifelines: 50:50, Crowd and Swap. Walk away whenever you like. |
 | **Blitz** | 60 seconds, as many as you can. After five right in a row, every answer scores double. |
 | **Full Wheel** | Spin a six-category wheel and collect every wedge before your three lives run out. |
 | **The Chain** | Each right answer grows the chain (1 → 250). Bank it before a wrong answer breaks it. |
@@ -32,14 +32,14 @@ Every player picks **Standard** (16 and over) or **Kids** (under 16).
 - **Pass & Play, Face-Off and Tag:** tap **Kids** next to any player under 16. In Pass & Play and Tag each player gets their own kind of question on their turn; in Face-Off, if either player is Kids, both get kids questions.
 - **Live Room:** players choose when they join. The host picks Standard, Kids, or **Match players**: Standard if everyone is 16+, Kids if everyone is under 16, alternating if it's a family game.
 
-The kids set (`tools/kids.py`, 240 questions, 30 per category) is written for ages 8 to 15: things children know from school, animals, space, sport, family films and games, and South Africa, with nothing violent, scary or adult. Kids questions have their own difficulty ratings and each kid gets their own skill rating, so the game adapts to them separately.
+The kids set (`tools/kids.py` and `tools/kids2.py`, 400 questions, 50 per category) is written for ages 8 to 15: things children know from school, animals, space, sport, family films and games, and South Africa, with nothing violent, scary or adult. Kids questions have their own difficulty ratings and each kid gets their own skill rating, so the game adapts to them separately.
 
 ## Difficulty that adapts
 
 Every answer is tracked on the phone. Each question has a difficulty rating and each player has a skill rating, like chess ratings:
 
 - Get a question right and your rating goes up. Miss one and the question is rated harder for next time.
-- Solo modes serve questions you should get right about 70–80% of the time. The Climb starts easy (about 90%) and ends hard (about 45%).
+- Solo modes serve questions you should get right about 70–80% of the time. The Climb is the exception: it always climbs from very easy to very hard, whatever your level.
 - Pass & Play, Face-Off and Tag track a rating for each player name, so a quiz buff and a casual player each get questions that suit them.
 - The home screen shows your level (Rookie, Contender, Sharp, Brainbox, Know-It-All), your accuracy by category and your toughest questions.
 
@@ -57,8 +57,10 @@ Offline, everything except Live Room still works, and new Tag games stay on the 
 
 ## Questions
 
-- About 4,400 questions from [OpenTriviaQA](https://github.com/uberspot/OpenTriviaQA). The most familiar questions in each category were kept, imperial units were converted to metric (and questions that couldn't be converted cleanly were dropped). Some still lean American.
+- About 13,400 questions from [OpenTriviaQA](https://github.com/uberspot/OpenTriviaQA) (Entertainment and General Knowledge capped at 3,000 each so obscure TV trivia doesn't dominate). The most familiar questions in each category were kept, imperial units were converted to metric (and questions that couldn't be converted cleanly were dropped). Some still lean American.
 - 54 South Africa questions written for this game (`tools/originals.py`).
+- 150 hand-picked Climb ladder questions in five fixed levels (`tools/ladder.py`).
+- 400 kids questions (`tools/kids.py`, `tools/kids2.py`).
 
 Eight categories: Geography, Entertainment, History, Arts & Literature, Science & Nature, Sport & Leisure, General Knowledge and South Africa. Switch them on or off from the home screen.
 
